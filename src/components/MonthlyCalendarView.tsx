@@ -1,6 +1,6 @@
 import { useMemo, type MouseEvent } from 'react';
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Layers } from 'lucide-react';
-import { COURSE_PALETTES, type ScheduleKey } from '../data/calendarioPerpetuo';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { COURSE_PALETTES } from '../data/calendarioPerpetuo';
 import {
   buildMonthGrid,
   formatCompactDateEs,
@@ -16,7 +16,6 @@ interface MonthlyCalendarViewProps {
   monthIndex: number;
   computed: ComputedScheduleResult;
   merged: MergedCalendarResult;
-  activeScheduleKey: ScheduleKey;
   isItemSelected: (item: SyncedCalendarItem) => boolean;
   onlyMine: boolean;
   activePopoverDate: string | null;
@@ -24,29 +23,17 @@ interface MonthlyCalendarViewProps {
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onJumpToStartMonth: () => void;
-  onSelectSyncedPeriod: (key: ScheduleKey, firstExamIso: string) => void;
   onSelectDay: (isoDate: string, anchorRect: DOMRect) => void;
   onShowAllCourses: () => void;
 }
 
 const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-const COMPACT_PERIOD_TAG: Record<ScheduleKey, string> = {
-  'parciales-s1-p1': '1°P',
-  'parciales-s1-p2': '2°P',
-  'parciales-s2-p1': '1°P',
-  'parciales-s2-p2': '2°P',
-  'examenes-febrero': 'Feb',
-  'examenes-julio': 'Jul',
-  'examenes-diciembre': 'Dic',
-};
-
 export function MonthlyCalendarView({
   year,
   monthIndex,
   computed,
   merged,
-  activeScheduleKey,
   isItemSelected,
   onlyMine,
   activePopoverDate,
@@ -54,12 +41,10 @@ export function MonthlyCalendarView({
   onPrevMonth,
   onNextMonth,
   onJumpToStartMonth,
-  onSelectSyncedPeriod,
   onSelectDay,
   onShowAllCourses,
 }: MonthlyCalendarViewProps) {
   const cells = useMemo(() => buildMonthGrid(year, monthIndex), [year, monthIndex]);
-  const isMultiPeriod = merged.activePeriods.length > 1;
 
   // Dynamically compute Uruguay holidays for the viewed year ± 1 so browsing far years stays accurate
   const monthHolidaysMap = useMemo(
@@ -90,7 +75,7 @@ export function MonthlyCalendarView({
           <h2 className="font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.02em] text-[#1D1D1F]">
             {formatMonthYearEs(year, monthIndex)}
           </h2>
-          {!isMultiPeriod && computed.firstExamIso && computed.lastExamIso && (
+          {computed.firstExamIso && computed.lastExamIso && (
             <p className="tabular-nums text-[12.5px] text-[#6E6E73]">
               <span>
                 Período {formatCompactDateEs(computed.firstExamIso)} –{' '}
@@ -138,39 +123,6 @@ export function MonthlyCalendarView({
           </button>
         </div>
       </div>
-
-      {/* Synced periods strip when 2+ periods have start dates loaded */}
-      {isMultiPeriod && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 sm:px-6">
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#6E6E73] whitespace-nowrap">
-            <Layers className="h-3.5 w-3.5 text-[#0071E3]" />
-            Sincronizados:
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {merged.activePeriods.map((period) => {
-              const isCurrent = period.scheduleKey === activeScheduleKey;
-              return (
-                <button
-                  key={period.scheduleKey}
-                  type="button"
-                  onClick={() => onSelectSyncedPeriod(period.scheduleKey, period.firstExamIso)}
-                  className={`cursor-pointer tabular-nums inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                    isCurrent
-                      ? 'bg-[#0071E3]/[0.12] text-[#0071E3] ring-1 ring-inset ring-[#0071E3]/25'
-                      : 'bg-black/[0.045] text-[#515154] hover:bg-black/[0.08] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  <span>{period.shortLabel}</span>
-                  <span className="opacity-70">
-                    {formatCompactDateEs(period.firstExamIso)} –{' '}
-                    {formatCompactDateEs(period.lastExamIso)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Helpful gentle hint when filtering "Solo mis materias" with 0 selected */}
       {onlyMine && totalSelectedInCalendar === 0 && (
@@ -237,26 +189,13 @@ export function MonthlyCalendarView({
             ? 'bg-[#FCFCFD] hover:bg-[#F6F6F9]'
             : 'bg-white hover:bg-[#F9F9FB]';
 
-          const badgeLabel = primaryBadge
-            ? isMultiPeriod
-              ? `${COMPACT_PERIOD_TAG[primaryBadge.scheduleKey]}·D${primaryBadge.perpetualDay}`
-              : `D${primaryBadge.perpetualDay}`
-            : null;
-
-          const badgeTitle =
-            dayBadges.length > 0
-              ? dayBadges
-                  .map((b) => `${b.shortLabel}: Día ${b.perpetualDay}`)
-                  .join(' · ')
-              : undefined;
-
           return (
             <button
               key={cell.iso}
               type="button"
               data-iso={cell.iso}
               onClick={(e) => handleCellClick(cell.iso, e)}
-              aria-label={`${cell.iso}${primaryBadge ? `, ${primaryBadge.shortLabel} Día ${primaryBadge.perpetualDay}` : ''}${
+              aria-label={`${cell.iso}${primaryBadge ? `, Día ${primaryBadge.perpetualDay}` : ''}${
                 holidayName ? `, Feriado ${holidayName}` : ''
               }${visibleItems.length > 0 ? `, ${visibleItems.length} materias` : ''}`}
               className={`cursor-pointer group relative flex min-h-[74px] flex-col items-stretch p-1.5 text-left transition-all duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3] sm:min-h-[116px] sm:p-2 ${cellBg} ${
@@ -277,7 +216,7 @@ export function MonthlyCalendarView({
                 />
               )}
 
-              {/* Top row: date number + perpetual day / overlap indicator */}
+              {/* Top row: date number + overlap indicator */}
               <div className="mb-1 flex items-center justify-between gap-0.5 sm:mb-1.5 sm:gap-1">
                 <span
                   className={`tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] font-medium transition-colors sm:text-[12.5px] ${
@@ -295,29 +234,14 @@ export function MonthlyCalendarView({
                   {cell.dayNumber}
                 </span>
 
-                <div className="flex items-center gap-0.5 sm:gap-1">
-                  {hasOverlap && (
-                    <span
-                      title={`${selectedCount} materias tuyas se solapan este día`}
-                      className="inline-flex items-center text-amber-600"
-                    >
-                      <AlertTriangle className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={2.3} />
-                    </span>
-                  )}
-                  {badgeLabel && (
-                    <span
-                      title={badgeTitle}
-                      className={`tabular-nums hidden text-[10px] font-medium sm:inline ${
-                        isMultiPeriod && primaryBadge?.scheduleKey !== activeScheduleKey
-                          ? 'text-[#0071E3]'
-                          : 'text-[#86868B]'
-                      }`}
-                    >
-                      {badgeLabel}
-                      {dayBadges.length > 1 ? `+${dayBadges.length - 1}` : ''}
-                    </span>
-                  )}
-                </div>
+                {hasOverlap && (
+                  <span
+                    title={`${selectedCount} materias tuyas se solapan este día`}
+                    className="inline-flex items-center text-amber-600"
+                  >
+                    <AlertTriangle className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={2.3} />
+                  </span>
+                )}
               </div>
 
               {/* Holiday quiet indicator */}

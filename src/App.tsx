@@ -392,25 +392,6 @@ export default function App() {
     if (onlyMine) setOnlyMine(false);
   };
 
-  const handleSelectSyncedPeriod = (targetKey: ScheduleKey, firstExamIso: string) => {
-    setPopoverState(null);
-    if (targetKey.startsWith('parciales-')) {
-      setMode('parciales');
-      setSemester(targetKey.includes('-s2-') ? 2 : 1);
-      setPartial(targetKey.endsWith('-p2') ? 2 : 1);
-    } else {
-      setMode('examenes');
-      if (targetKey === 'examenes-julio') setExamPeriod('julio');
-      else if (targetKey === 'examenes-diciembre') setExamPeriod('diciembre');
-      else setExamPeriod('febrero');
-    }
-    const d = parseIsoDate(firstExamIso);
-    if (d) {
-      setCalendarMonthState({ year: d.getFullYear(), monthIndex: d.getMonth() });
-    }
-    setViewPreference('calendario');
-  };
-
   const handlePrevMonth = () => {
     setPopoverState(null);
     setCalendarMonthState((prev) => {
@@ -658,7 +639,6 @@ export default function App() {
                     monthIndex={calendarMonthState.monthIndex}
                     computed={computed}
                     merged={mergedCalendar}
-                    activeScheduleKey={scheduleKey}
                     isItemSelected={isItemSelected}
                     onlyMine={onlyMine}
                     activePopoverDate={popoverState?.isoDate ?? null}
@@ -666,7 +646,6 @@ export default function App() {
                     onPrevMonth={handlePrevMonth}
                     onNextMonth={handleNextMonth}
                     onJumpToStartMonth={handleJumpToStartMonth}
-                    onSelectSyncedPeriod={handleSelectSyncedPeriod}
                     onSelectDay={(isoDate, anchorRect) =>
                       setPopoverState((prev) =>
                         prev?.isoDate === isoDate ? null : { isoDate, anchorRect }
