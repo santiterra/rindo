@@ -1,4 +1,4 @@
-# Calendario FING — Parciales y Exámenes (UdelaR)
+# Rindo — Parciales y Exámenes FING (UdelaR)
 
 Aplicación web interactiva para calcular las fechas reales de **Parciales** y **Exámenes** de la Facultad de Ingeniería (FING - UdelaR) a partir del calendario perpetuo.
 

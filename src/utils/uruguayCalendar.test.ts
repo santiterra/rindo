@@ -327,8 +327,8 @@ describe('generateIcsContent & escapeIcsText', () => {
 
     // CRLF line endings & production headers
     expect(ics).toContain('\r\n');
-    expect(ics).toContain('PRODID:-//Calendario FING UdelaR//Calendario Perpetuo//ES');
-    expect(ics).toContain('X-WR-CALNAME:FING - Exámenes\\; Diciembre\\, 2026');
+    expect(ics).toContain('PRODID:-//Rindo//Calendario Perpetuo FING UdelaR//ES');
+    expect(ics).toContain('X-WR-CALNAME:Rindo - Exámenes\\; Diciembre\\, 2026');
 
     // Proper VTIMEZONE for America/Montevideo
     expect(ics).toContain('BEGIN:VTIMEZONE');

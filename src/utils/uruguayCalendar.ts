@@ -444,10 +444,10 @@ export function generateIcsContent(
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Calendario FING UdelaR//Calendario Perpetuo//ES',
+    'PRODID:-//Rindo//Calendario Perpetuo FING UdelaR//ES',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${escapeIcsText(`FING - ${scheduleTitle}`)}`,
+    `X-WR-CALNAME:${escapeIcsText(`Rindo - ${scheduleTitle}`)}`,
     'X-WR-TIMEZONE:America/Montevideo',
     'BEGIN:VTIMEZONE',
     'TZID:America/Montevideo',

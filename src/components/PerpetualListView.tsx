@@ -7,10 +7,9 @@ interface PerpetualListViewProps {
   selectedCourseIds: Set<string>;
   onlyMine: boolean;
   hasStartDate: boolean;
-  suggestedStartDate: string;
-  suggestedHint: string;
+  startDate: string;
+  onStartDateChange: (isoDate: string) => void;
   onToggleCourse: (courseId: string) => void;
-  onApplySuggestedDate: (isoDate: string) => void;
   onShowAllCourses: () => void;
   onOpenCalendar: () => void;
 }
@@ -38,10 +37,9 @@ export function PerpetualListView({
   selectedCourseIds,
   onlyMine,
   hasStartDate,
-  suggestedStartDate,
-  suggestedHint,
+  startDate,
+  onStartDateChange,
   onToggleCourse,
-  onApplySuggestedDate,
   onShowAllCourses,
   onOpenCalendar,
 }: PerpetualListViewProps) {
@@ -68,34 +66,39 @@ export function PerpetualListView({
 
   return (
     <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)]">
-      {/* Calm contextual prompt when no start date is loaded yet */}
+      {/* Minimal header with inline start date picker */}
       {!hasStartDate ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#0071E3]/[0.09] text-[#0071E3]">
-              <CalendarDays className="h-4.5 w-4.5" />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-3.5 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#0071E3]/[0.09] text-[#0071E3]">
+              <CalendarDays className="h-4 w-4" />
             </div>
-            <div>
-              <p className="text-[14px] font-medium text-[#1D1D1F]">
-                Calendario perpetuo relativo
-              </p>
-              <p className="text-[12.5px] text-[#6E6E73]">
-                Cargá la fecha de inicio arriba para calcular fechas reales salteando domingos y feriados de Uruguay.
-              </p>
-            </div>
+            <p className="text-[14px] font-medium text-[#1D1D1F]">
+              Calendario perpetuo
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onApplySuggestedDate(suggestedStartDate)}
-            className="cursor-pointer rounded-[10px] bg-[#0071E3] px-3.5 py-2 text-[12.5px] font-medium text-white shadow-[0_1px_4px_rgba(0,113,227,0.3)] transition-all duration-150 hover:bg-[#0066CC] active:scale-[0.98] whitespace-nowrap shrink-0"
-          >
-            Usar {suggestedHint}
-          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <label
+              htmlFor="perpetual-start-date"
+              className="text-[12.5px] font-medium text-[#6E6E73] whitespace-nowrap"
+            >
+              Inicio del período
+            </label>
+            <input
+              id="perpetual-start-date"
+              type="date"
+              value={startDate}
+              onChange={(e) => onStartDateChange(e.target.value)}
+              aria-label="Fecha de inicio del período"
+              className="tabular-nums h-9 rounded-[10px] border border-black/[0.09] bg-white px-3 text-[13px] font-medium text-[#1D1D1F] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-150 hover:border-black/[0.16] focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15"
+            />
+          </div>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-3.5 sm:px-6">
           <p className="text-[13px] text-[#6E6E73]">
-            Mostrando orden perpetuo con fechas ya calculadas
+            Calendario perpetuo
           </p>
           <button
             type="button"
@@ -128,24 +131,19 @@ export function PerpetualListView({
           {visibleDays.map((day) => (
             <div
               key={day.perpetualDay}
-              className={`grid grid-cols-1 gap-3 px-5 py-4 transition-colors sm:grid-cols-[128px_1fr] sm:items-start sm:gap-5 sm:px-6 ${
+              className={`grid grid-cols-1 gap-3 px-5 py-4 transition-colors sm:grid-cols-[120px_1fr] sm:items-start sm:gap-5 sm:px-6 ${
                 day.hasOverlap ? 'bg-amber-50/40' : 'hover:bg-black/[0.012]'
               }`}
             >
               {/* Left day label column */}
-              <div className="flex items-center justify-between sm:flex-col sm:items-start sm:pt-1">
+              <div className="flex items-center justify-between sm:flex-col sm:items-start sm:pt-1.5">
                 <div className="flex items-baseline gap-2 sm:flex-col sm:gap-0.5">
                   <span className="tabular-nums font-[var(--font-display)] text-[15px] font-semibold tracking-[-0.01em] text-[#1D1D1F]">
                     Día {day.perpetualDay}
                   </span>
-                  {day.isoDate ? (
+                  {day.isoDate && (
                     <span className="tabular-nums text-[12.5px] font-medium text-[#0071E3]">
                       {formatShortDateEs(day.isoDate)}
-                    </span>
-                  ) : (
-                    <span className="text-[12px] text-[#86868B]">
-                      {day.visibleItems.length}{' '}
-                      {day.visibleItems.length === 1 ? 'materia' : 'materias'}
                     </span>
                   )}
                 </div>

@@ -28,6 +28,11 @@ import {
 
 const STORAGE_KEY = 'calendario-fing-v1';
 
+function isPlausibleStartDate(iso: string): boolean {
+  const parsed = parseIsoDate(iso);
+  return Boolean(parsed && parsed.getFullYear() >= 2000 && parsed.getFullYear() <= 2100);
+}
+
 interface PersistedState {
   mode: EvaluationMode;
   semester: Semester;
@@ -136,10 +141,12 @@ export default function App() {
     }
   }, [mode, semester, partial, examPeriod, selectedCourseIds, startDateBySchedule]);
 
+  const validStartDate = isPlausibleStartDate(currentStartDate) ? currentStartDate : null;
+
   // Compute real dates from perpetual schedule (always skipping Sundays & Uruguay holidays)
   const computed = useMemo(
-    () => computeScheduleDates(currentSchedule.items, currentStartDate || null),
-    [currentSchedule.items, currentStartDate]
+    () => computeScheduleDates(currentSchedule.items, validStartDate),
+    [currentSchedule.items, validStartDate]
   );
 
   // Dynamic holidays map for the currently displayed calendar year (for DayPopover accuracy)
@@ -159,7 +166,7 @@ export default function App() {
     [computed.days, selectedCourseIds]
   );
 
-  const hasStartDate = Boolean(currentStartDate && computed.firstExamIso);
+  const hasStartDate = Boolean(validStartDate && computed.firstExamIso);
   const effectiveView: 'calendario' | 'perpetuo' = hasStartDate
     ? viewPreference
     : 'perpetuo';
@@ -259,7 +266,7 @@ export default function App() {
       [scheduleKey]: nextIso,
     }));
 
-    if (nextIso) {
+    if (nextIso && isPlausibleStartDate(nextIso)) {
       const nextComputed = computeScheduleDates(currentSchedule.items, nextIso);
       const targetIso = nextComputed.firstExamIso ?? nextIso;
       const parsed = parseIsoDate(targetIso);
@@ -335,7 +342,7 @@ export default function App() {
       selectedCourseIds
     );
     const safeSlug = scheduleKey.replace(/[^a-z0-9-]/gi, '-');
-    downloadIcsFile(`calendario-fing-${safeSlug}.ics`, content);
+    downloadIcsFile(`rindo-${safeSlug}.ics`, content);
     showToast('Calendario exportado en formato .ics');
   };
 
@@ -357,31 +364,14 @@ export default function App() {
         onModeChange={setMode}
         startDate={currentStartDate}
         onStartDateChange={handleStartDateChange}
-        suggestedStartDate={currentSchedule.suggestedStartDate}
-        suggestedLabel={currentSchedule.suggestedHint}
       />
 
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:py-7">
         {/* Contextual Subbar: Period selectors + View switch */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] sm:text-[24px]">
-              {currentSchedule.title}
-            </h1>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-[#6E6E73]">
-              <span>{currentSchedule.subtitle}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                {currentSchedule.items.length} materias en {computed.days.length} jornadas
-              </span>
-              {currentSchedule.sourceLabel && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#86868B]">{currentSchedule.sourceLabel}</span>
-                </>
-              )}
-            </p>
-          </div>
+          <h1 className="font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] sm:text-[24px]">
+            {currentSchedule.title}
+          </h1>
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Period-specific controls */}
@@ -567,10 +557,9 @@ export default function App() {
                     selectedCourseIds={selectedCourseIds}
                     onlyMine={onlyMine}
                     hasStartDate={hasStartDate}
-                    suggestedStartDate={currentSchedule.suggestedStartDate}
-                    suggestedHint={currentSchedule.suggestedHint}
+                    startDate={currentStartDate}
+                    onStartDateChange={handleStartDateChange}
                     onToggleCourse={handleToggleCourse}
-                    onApplySuggestedDate={handleStartDateChange}
                     onShowAllCourses={() => setOnlyMine(false)}
                     onOpenCalendar={() => setViewPreference('calendario')}
                   />
@@ -597,7 +586,7 @@ export default function App() {
       <footer className="mt-auto border-t border-black/[0.05] bg-white/50">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12px] text-[#86868B] sm:px-6">
           <span>
-            Facultad de Ingeniería (FING · UdelaR) — Calendario Perpetuo de Parciales y Exámenes
+            Rindo · Facultad de Ingeniería (FING · UdelaR)
           </span>
           <span>
             Parciales basados en Res. 808/25 · Exámenes editables según Bedelía
