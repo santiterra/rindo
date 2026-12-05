@@ -18,6 +18,8 @@ interface PeriodControlsSidebarProps {
   firstExamIso: string | null;
   lastExamIso: string | null;
   effectiveView: 'calendario' | 'perpetuo';
+  isDrawer?: boolean;
+  onClose?: () => void;
   onSemesterChange: (semester: Semester) => void;
   onPartialChange: (partial: PartialNumber) => void;
   onExamPeriodChange: (period: ExamPeriod) => void;
@@ -42,6 +44,8 @@ export function PeriodControlsSidebar({
   firstExamIso,
   lastExamIso,
   effectiveView,
+  isDrawer = false,
+  onClose,
   onSemesterChange,
   onPartialChange,
   onExamPeriodChange,
@@ -51,22 +55,39 @@ export function PeriodControlsSidebar({
   return (
     <aside
       aria-label="Configuración del período y fechas"
-      className="flex flex-col overflow-hidden rounded-[20px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[72px]"
+      className={
+        isDrawer
+          ? 'flex h-full flex-col overflow-hidden bg-white dark:bg-[#1C1C1E]'
+          : 'flex flex-col overflow-hidden rounded-[20px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[72px]'
+      }
     >
       {/* Header */}
-      <div className="border-b border-black/[0.05] px-5 pb-4 pt-5 dark:border-white/[0.07]">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-[#0071E3] dark:text-[#0A84FF]" strokeWidth={2.2} />
-          <h2 className="font-[var(--font-display)] text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Período y fecha
-          </h2>
+      <div className="flex items-start justify-between gap-3 border-b border-black/[0.05] px-5 pb-4 pt-5 dark:border-white/[0.07]">
+        <div>
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-[#0071E3] dark:text-[#0A84FF]" strokeWidth={2.2} />
+            <h2 className="font-[var(--font-display)] text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+              Período y fecha
+            </h2>
+          </div>
+          <p className="mt-0.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1A6]">
+            {mode === 'parciales' ? 'Calendario de parciales' : 'Calendario de exámenes'}
+          </p>
         </div>
-        <p className="mt-0.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1A6]">
-          {mode === 'parciales' ? 'Calendario de parciales' : 'Calendario de exámenes'}
-        </p>
+
+        {isDrawer && onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar panel de período y fecha"
+            className="cursor-pointer flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#6E6E73] transition-colors hover:bg-black/[0.1] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#A1A1A6] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      <div className="space-y-5 px-5 py-4">
+      <div className={`space-y-5 px-5 py-4 ${isDrawer ? 'flex-1 overflow-y-auto overscroll-contain' : ''}`}>
         {/* Period selectors */}
         {mode === 'parciales' ? (
           <>
@@ -174,19 +195,19 @@ export function PeriodControlsSidebar({
         {/* Start Date */}
         <div className="border-t border-black/[0.05] pt-4 dark:border-white/[0.07]">
           <label
-            htmlFor="sidebar-start-date-input"
+            htmlFor={isDrawer ? 'drawer-start-date-input' : 'sidebar-start-date-input'}
             className="mb-2 block text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]"
           >
             Inicio del período
           </label>
           <div className="flex items-center gap-1.5">
             <input
-              id="sidebar-start-date-input"
+              id={isDrawer ? 'drawer-start-date-input' : 'sidebar-start-date-input'}
               type="date"
               value={startDate}
               onChange={(e) => onStartDateChange(e.target.value)}
               aria-label="Fecha de inicio del período"
-              className="tabular-nums h-9 min-w-0 flex-1 rounded-[10px] border border-black/[0.09] bg-[#F5F5F7]/70 px-2.5 text-[13px] font-medium text-[#1D1D1F] transition-all duration-150 hover:border-black/[0.16] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#2C2C2E]/70 dark:text-[#F5F5F7] dark:hover:border-white/[0.2] dark:focus:border-[#0A84FF] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/20"
+              className="tabular-nums h-10 min-w-0 flex-1 rounded-[10px] border border-black/[0.09] bg-[#F5F5F7]/70 px-2.5 text-[15px] font-medium text-[#1D1D1F] transition-all duration-150 hover:border-black/[0.16] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#2C2C2E]/70 dark:text-[#F5F5F7] dark:hover:border-white/[0.2] dark:focus:border-[#0A84FF] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/20 lg:h-9 lg:text-[13px]"
             />
             {startDate && (
               <button
@@ -207,51 +228,65 @@ export function PeriodControlsSidebar({
           </p>
         </div>
 
-        {/* View Switcher: Calendario / Perpetuo */}
-        <div className="border-t border-black/[0.05] pt-4 dark:border-white/[0.07]">
-          <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]">
-            Vista
-          </p>
-          <div
-            role="group"
-            aria-label="Modo de visualización"
-            className="grid grid-cols-2 gap-1 rounded-[10px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
-          >
-            <button
-              type="button"
-              disabled={!canOpenCalendar}
-              onClick={() => onViewChange('calendario')}
-              title={
-                !canOpenCalendar
-                  ? 'Cargá una fecha de inicio para ver el calendario'
-                  : undefined
-              }
-              className={`inline-flex items-center justify-center gap-1.5 rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                !canOpenCalendar
-                  ? 'cursor-not-allowed text-[#AEAEB2] dark:text-[#636366]'
-                  : effectiveView === 'calendario'
-                    ? 'cursor-pointer bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
-                    : 'cursor-pointer text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
-              }`}
+        {/* View Switcher: Calendario / Perpetuo (desktop sidebar only; mobile has it on the main screen) */}
+        {!isDrawer && (
+          <div className="border-t border-black/[0.05] pt-4 dark:border-white/[0.07]">
+            <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]">
+              Vista
+            </p>
+            <div
+              role="group"
+              aria-label="Modo de visualización"
+              className="grid grid-cols-2 gap-1 rounded-[10px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
             >
-              <Calendar className="h-3.5 w-3.5" />
-              Calendario
-            </button>
-            <button
-              type="button"
-              onClick={() => onViewChange('perpetuo')}
-              className={`cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                effectiveView === 'perpetuo'
-                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
-                  : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              Perpetuo
-            </button>
+              <button
+                type="button"
+                disabled={!canOpenCalendar}
+                onClick={() => onViewChange('calendario')}
+                title={
+                  !canOpenCalendar
+                    ? 'Cargá una fecha de inicio para ver el calendario'
+                    : undefined
+                }
+                className={`inline-flex items-center justify-center gap-1.5 rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
+                  !canOpenCalendar
+                    ? 'cursor-not-allowed text-[#AEAEB2] dark:text-[#636366]'
+                    : effectiveView === 'calendario'
+                      ? 'cursor-pointer bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
+                      : 'cursor-pointer text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                Calendario
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewChange('perpetuo')}
+                className={`cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
+                  effectiveView === 'perpetuo'
+                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                Perpetuo
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
+
+      {isDrawer && onClose && (
+        <div className="border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] dark:border-white/[0.07] dark:bg-[#161618]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer flex w-full items-center justify-center rounded-[11px] bg-[#0071E3] px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_2px_8px_rgba(0,113,227,0.28)] transition-all hover:bg-[#0066CC] active:scale-[0.98] dark:bg-[#0A84FF] dark:hover:bg-[#0071E3]"
+          >
+            Ver {effectiveView === 'calendario' ? 'calendario' : 'listado perpetuo'}
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

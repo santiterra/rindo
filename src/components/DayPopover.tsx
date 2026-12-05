@@ -278,10 +278,10 @@ export function DayPopover({
 
       <motion.div
         ref={popoverRef}
-        initial={{ opacity: 0, scale: 0.96, y: 6 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 4 }}
-        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+        initial={coords.isMobile ? { opacity: 0, y: 28 } : { opacity: 0, scale: 0.96, y: 6 }}
+        animate={coords.isMobile ? { opacity: 1, y: 0 } : { opacity: 1, scale: 1, y: 0 }}
+        exit={coords.isMobile ? { opacity: 0, y: 24 } : { opacity: 0, scale: 0.96, y: 4 }}
+        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         style={
           coords.isMobile
             ? undefined
@@ -294,10 +294,17 @@ export function DayPopover({
         }
         className={
           coords.isMobile
-            ? 'fixed inset-x-4 bottom-4 z-10 flex max-h-[82vh] flex-col rounded-[22px] border border-black/[0.08] bg-white/95 p-5 shadow-[0_20px_60px_rgba(0,0,0,0.18)] backdrop-blur-xl dark:border-white/[0.12] dark:bg-[#1C1C1E]/95 dark:shadow-[0_20px_60px_rgba(0,0,0,0.6)]'
+            ? 'fixed inset-x-3 bottom-3 z-10 flex max-h-[85dvh] flex-col rounded-[24px] border border-black/[0.08] bg-white/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_20px_60px_rgba(0,0,0,0.22)] backdrop-blur-xl dark:border-white/[0.12] dark:bg-[#1C1C1E]/95 dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]'
             : 'z-10 flex max-h-[78vh] flex-col rounded-[20px] border border-black/[0.08] bg-white/95 p-4 shadow-[0_18px_48px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl dark:border-white/[0.12] dark:bg-[#1C1C1E]/95 dark:shadow-[0_18px_48px_rgba(0,0,0,0.6)]'
         }
       >
+        {coords.isMobile && (
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-2.5 h-1 w-9 shrink-0 rounded-full bg-black/[0.14] dark:bg-white/[0.2]"
+          />
+        )}
+
         {/* Header */}
         <div className="flex shrink-0 items-start justify-between gap-3">
           <div>

@@ -30,6 +30,8 @@ interface MyCoursesSidebarProps {
   conflicts: OverlapConflict[];
   onlyMine: boolean;
   hasStartDate: boolean;
+  isDrawer?: boolean;
+  onClose?: () => void;
   onOnlyMineChange: (onlyMine: boolean) => void;
   onToggleCourse: (courseId: string) => void;
   onAddCustomEvaluation: (data: {
@@ -79,6 +81,8 @@ export function MyCoursesSidebar({
   conflicts,
   onlyMine,
   hasStartDate,
+  isDrawer = false,
+  onClose,
   onOnlyMineChange,
   onToggleCourse,
   onAddCustomEvaluation,
@@ -173,11 +177,15 @@ export function MyCoursesSidebar({
   return (
     <aside
       aria-label="Panel de Mis materias"
-      className="flex flex-col overflow-hidden rounded-[20px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)]"
+      className={
+        isDrawer
+          ? 'flex h-full flex-col overflow-hidden bg-white dark:bg-[#1C1C1E]'
+          : 'flex flex-col overflow-hidden rounded-[20px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)]'
+      }
     >
       {/* Header */}
       <div className="border-b border-black/[0.05] px-5 pb-4 pt-5 dark:border-white/[0.07]">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="font-[var(--font-display)] text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
               Mis materias
@@ -197,46 +205,61 @@ export function MyCoursesSidebar({
             </p>
           </div>
 
-          {selectedEntries.length > 0 && (
-            <button
-              type="button"
-              onClick={onClearSelected}
-              className="cursor-pointer text-[12px] font-medium text-[#6E6E73] transition-colors hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]"
-            >
-              Limpiar
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {selectedEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearSelected}
+                className="cursor-pointer rounded-[7px] px-2 py-1 text-[12px] font-medium text-[#6E6E73] transition-colors hover:bg-black/[0.04] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+              >
+                Limpiar
+              </button>
+            )}
+
+            {isDrawer && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar Mis materias"
+                className="cursor-pointer flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#6E6E73] transition-colors hover:bg-black/[0.1] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#A1A1A6] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Filter Segmented Control: Todas vs Solo mis materias */}
-        <div
-          role="group"
-          aria-label="Filtrar vista principal"
-          className="mt-3.5 grid grid-cols-2 rounded-[10px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
-        >
-          <button
-            type="button"
-            onClick={() => onOnlyMineChange(false)}
-            className={`cursor-pointer rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-              !onlyMine
-                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
-                : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
-            }`}
+        {/* Filter Segmented Control: Todas vs Solo mis materias (desktop sidebar only) */}
+        {!isDrawer && (
+          <div
+            role="group"
+            aria-label="Filtrar vista principal"
+            className="mt-3.5 grid grid-cols-2 rounded-[10px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
           >
-            Todas
-          </button>
-          <button
-            type="button"
-            onClick={() => onOnlyMineChange(true)}
-            className={`cursor-pointer rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-              onlyMine
-                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
-                : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
-            }`}
-          >
-            Solo mis materias
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => onOnlyMineChange(false)}
+              className={`cursor-pointer rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
+                !onlyMine
+                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              Todas
+            </button>
+            <button
+              type="button"
+              onClick={() => onOnlyMineChange(true)}
+              className={`cursor-pointer rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
+                onlyMine
+                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+              }`}
+            >
+              Solo mis materias
+            </button>
+          </div>
+        )}
 
         {/* Search Input */}
         <div className="relative mt-3">
@@ -247,14 +270,14 @@ export function MyCoursesSidebar({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar materia o sigla..."
             aria-label="Buscar materia"
-            className="h-9 w-full rounded-[10px] border border-black/[0.08] bg-[#F5F5F7]/70 pl-9 pr-8 text-[13px] text-[#1D1D1F] placeholder:text-[#86868B] transition-all duration-150 focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#2C2C2E]/70 dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/20"
+            className="h-10 w-full rounded-[10px] border border-black/[0.08] bg-[#F5F5F7]/70 pl-9 pr-8 text-[15px] text-[#1D1D1F] placeholder:text-[#86868B] transition-all duration-150 focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#2C2C2E]/70 dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/20 lg:h-9 lg:text-[13px]"
           />
           {isSearching && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Borrar búsqueda"
-              className="cursor-pointer absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[#86868B] hover:bg-black/[0.06] hover:text-[#1D1D1F] dark:text-[#8E8E93] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
+              className="cursor-pointer absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#86868B] hover:bg-black/[0.06] hover:text-[#1D1D1F] dark:text-[#8E8E93] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -263,7 +286,7 @@ export function MyCoursesSidebar({
       </div>
 
       {/* Scrollable Body: Search Results OR Selected Courses + Custom Evaluations */}
-      <div className="flex-1 overflow-y-auto px-4 py-3.5">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5">
         {isSearching ? (
           <div>
             <p className="mb-2 px-1 text-[11.5px] font-medium text-[#86868B] dark:text-[#8E8E93]">
@@ -493,7 +516,7 @@ export function MyCoursesSidebar({
       </div>
 
       {/* Footer: Add Custom Date + Export .ics action */}
-      <div className="border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-4 dark:border-white/[0.07] dark:bg-[#161618]">
+      <div className="border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/[0.07] dark:bg-[#161618]">
         {/* Inline Collapsible Form for Custom Evaluation */}
         <AnimatePresence initial={false}>
           {isAddingCustom && (

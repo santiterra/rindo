@@ -10,8 +10,11 @@ interface PerpetualListViewProps {
   days: ResolvedDaySchedule[];
   selectedCourseIds: Set<string>;
   onlyMine: boolean;
+  hasStartDate?: boolean;
   onToggleCourse: (courseId: string) => void;
   onShowAllCourses: () => void;
+  onOpenPeriodDrawer?: () => void;
+  onOpenCoursesDrawer?: () => void;
 }
 
 function getCourseMetaText(course: PerpetualCourseItem): string | null {
@@ -41,8 +44,11 @@ export function PerpetualListView({
   days,
   selectedCourseIds,
   onlyMine,
+  hasStartDate = false,
   onToggleCourse,
   onShowAllCourses,
+  onOpenPeriodDrawer,
+  onOpenCoursesDrawer,
 }: PerpetualListViewProps) {
   const visibleDays = days
     .map((day) => {
@@ -68,39 +74,67 @@ export function PerpetualListView({
   return (
     <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
       {/* Minimal header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-3.5 dark:border-white/[0.07] dark:bg-[#161618] sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FBFBFD] px-4 py-3 dark:border-white/[0.07] dark:bg-[#161618] sm:px-6 sm:py-3.5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#0071E3]/[0.09] text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#409CFF]">
             <CalendarDays className="h-4 w-4" />
           </div>
-          <p className="text-[14px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Calendario perpetuo
-          </p>
+          <div>
+            <p className="text-[14px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+              Calendario perpetuo
+            </p>
+            {!hasStartDate && (
+              <p className="text-[11.5px] text-[#6E6E73] dark:text-[#A1A1A6] lg:hidden">
+                Días hábiles de evaluación (sin fecha de inicio cargada)
+              </p>
+            )}
+          </div>
         </div>
+
+        {!hasStartDate && onOpenPeriodDrawer && (
+          <button
+            type="button"
+            onClick={onOpenPeriodDrawer}
+            className="cursor-pointer rounded-[9px] bg-[#0071E3]/10 px-3 py-1.5 text-[12px] font-semibold text-[#0071E3] transition-colors hover:bg-[#0071E3]/15 active:scale-[0.98] dark:bg-[#0A84FF]/15 dark:text-[#409CFF] dark:hover:bg-[#0A84FF]/25 lg:hidden"
+          >
+            Poner fecha
+          </button>
+        )}
       </div>
 
       {visibleDays.length === 0 ? (
-        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+        <div className="flex flex-col items-center justify-center px-5 py-14 text-center sm:px-6 sm:py-16">
           <p className="text-[15px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
             No tenés materias seleccionadas en este período
           </p>
           <p className="mt-1 max-w-sm text-[13px] text-[#6E6E73] dark:text-[#A1A1A6]">
-            Mostrá todas las materias o elegí algunas desde el buscador lateral para armar tu cronograma.
+            Mostrá todas las materias o buscá tus cursos para armar tu cronograma.
           </p>
-          <button
-            type="button"
-            onClick={onShowAllCourses}
-            className="cursor-pointer mt-4 rounded-[10px] bg-[#1D1D1F] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-black/80 dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white/90"
-          >
-            Ver todas las materias
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={onShowAllCourses}
+              className="cursor-pointer rounded-[10px] bg-[#1D1D1F] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-black/80 dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white/90"
+            >
+              Ver todas las materias
+            </button>
+            {onOpenCoursesDrawer && (
+              <button
+                type="button"
+                onClick={onOpenCoursesDrawer}
+                className="cursor-pointer rounded-[10px] border border-black/[0.1] bg-white px-4 py-2 text-[13px] font-medium text-[#1D1D1F] transition-colors hover:bg-black/[0.04] dark:border-white/[0.12] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C] lg:hidden"
+              >
+                Buscar en Mis materias
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
           {visibleDays.map((day) => (
             <div
               key={day.perpetualDay}
-              className={`grid grid-cols-1 gap-3 px-5 py-4 transition-colors sm:grid-cols-[120px_1fr] sm:items-start sm:gap-5 sm:px-6 ${
+              className={`grid grid-cols-1 gap-2.5 px-4 py-3.5 transition-colors sm:grid-cols-[120px_1fr] sm:items-start sm:gap-5 sm:px-6 sm:py-4 ${
                 day.hasOverlap
                   ? 'bg-amber-50/40 dark:bg-amber-500/[0.08]'
                   : 'hover:bg-black/[0.012] dark:hover:bg-white/[0.02]'
@@ -177,7 +211,7 @@ export function PerpetualListView({
                             ? `Quitar ${course.name} de Mis materias`
                             : `Agregar ${course.name} a Mis materias`
                         }
-                        className={`cursor-pointer flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium transition-all duration-150 whitespace-nowrap ${
+                        className={`cursor-pointer flex h-8.5 min-w-8.5 shrink-0 items-center justify-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium transition-all duration-150 active:scale-[0.96] whitespace-nowrap sm:h-8 sm:min-w-0 ${
                           isSelected
                             ? 'bg-white/95 text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] hover:bg-white dark:bg-black/45 dark:text-[#F5F5F7] dark:hover:bg-black/60'
                             : 'bg-white/60 text-[#1D1D1F]/80 hover:bg-white hover:text-[#1D1D1F] dark:bg-black/30 dark:text-[#F5F5F7]/85 dark:hover:bg-black/50 dark:hover:text-white'

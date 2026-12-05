@@ -75,15 +75,15 @@ export function MonthlyCalendarView({
   return (
     <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
       {/* Calendar Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] px-5 py-3 dark:border-white/[0.07] sm:px-6">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="font-[var(--font-display)] text-[17px] font-semibold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] px-3.5 py-2.5 dark:border-white/[0.07] sm:gap-3 sm:px-6 sm:py-3">
+        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 sm:gap-x-3 sm:gap-y-1">
+          <h2 className="font-[var(--font-display)] text-[16px] font-semibold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[17px]">
             {formatMonthYearEs(year, monthIndex)}
           </h2>
           {computed.firstExamIso && computed.lastExamIso && (
-            <p className="tabular-nums text-[12.5px] text-[#6E6E73] dark:text-[#A1A1A6]">
+            <p className="tabular-nums text-[11.5px] text-[#6E6E73] dark:text-[#A1A1A6] sm:text-[12.5px]">
               <span>
-                Período {formatCompactDateEs(computed.firstExamIso)} –{' '}
+                {formatCompactDateEs(computed.firstExamIso)} –{' '}
                 {formatCompactDateEs(computed.lastExamIso)}
               </span>
               {computed.holidaysInRange.length > 0 && (
@@ -92,8 +92,8 @@ export function MonthlyCalendarView({
                   <span className="text-[#9A5B13] dark:text-amber-400">
                     {computed.holidaysInRange.length}{' '}
                     {computed.holidaysInRange.length === 1
-                      ? 'feriado salteado'
-                      : 'feriados salteados'}
+                      ? 'feriado'
+                      : 'feriados'}
                   </span>
                 </>
               )}
@@ -102,19 +102,19 @@ export function MonthlyCalendarView({
         </div>
 
         {/* Month Navigation Controls */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={onPrevMonth}
             aria-label="Mes anterior"
-            className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
+            className="cursor-pointer flex h-8.5 w-8.5 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04] active:scale-[0.96] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C] sm:h-8 sm:w-8"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={onJumpToStartMonth}
-            className="cursor-pointer h-8 rounded-[9px] border border-black/[0.07] bg-white px-3 text-[12.5px] font-medium text-[#1D1D1F] transition-colors hover:bg-black/[0.04] whitespace-nowrap dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
+            className="cursor-pointer h-8.5 rounded-[9px] border border-black/[0.07] bg-white px-2.5 text-[12px] font-medium text-[#1D1D1F] transition-colors hover:bg-black/[0.04] active:scale-[0.97] whitespace-nowrap dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C] sm:h-8 sm:px-3 sm:text-[12.5px]"
           >
             Inicio
           </button>
@@ -122,7 +122,7 @@ export function MonthlyCalendarView({
             type="button"
             onClick={onNextMonth}
             aria-label="Mes siguiente"
-            className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
+            className="cursor-pointer flex h-8.5 w-8.5 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04] active:scale-[0.96] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C] sm:h-8 sm:w-8"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -366,13 +366,13 @@ export function MonthlyCalendarView({
       </div>
 
       {/* Quiet bottom legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-2 text-[11.5px] text-[#6E6E73] dark:border-white/[0.07] dark:bg-[#161618] dark:text-[#A1A1A6] sm:px-6">
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>Hacé clic en cualquier día para ver el detalle y elegir materias</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] bg-[#FBFBFD] px-3.5 py-2 text-[11px] text-[#6E6E73] dark:border-white/[0.07] dark:bg-[#161618] dark:text-[#A1A1A6] sm:px-6 sm:text-[11.5px]">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+          <span>Tocá cualquier día para ver detalle y elegir materias</span>
           <span aria-hidden="true" className="hidden sm:inline">
             ·
           </span>
-          <span className="text-[#86868B] dark:text-[#8E8E93]">
+          <span className="hidden text-[#86868B] dark:text-[#8E8E93] sm:inline">
             Domingos y feriados de Uruguay se saltean automáticamente
           </span>
         </span>

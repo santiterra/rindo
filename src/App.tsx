@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
+  List,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DayPopover } from './components/DayPopover';
 import { MonthlyCalendarView } from './components/MonthlyCalendarView';
@@ -41,6 +49,7 @@ import {
   downloadIcsFile,
   findMergedOverlaps,
   findSelectedOverlaps,
+  formatCompactDateEs,
   generateIcsContent,
   generateMergedIcsContent,
   getCourseOverrideKey,
@@ -307,6 +316,8 @@ export default function App() {
   const [highlightedDate, setHighlightedDate] = useState<string | null>(null);
   const [pendingJumpIso, setPendingJumpIso] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
+  const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
 
   // Cloud continuous sync state (Cloudflare Worker + KV)
   const isSyncConfigured = useMemo(() => Boolean(getSyncApiBaseUrl()), []);
@@ -1025,12 +1036,60 @@ export default function App() {
     if (!hasStartDate) return;
     const d = parseIsoDate(isoDate);
     if (!d) return;
+    setRightDrawerOpen(false);
+    setLeftDrawerOpen(false);
     setPopoverState(null);
     setCalendarMonthState({ year: d.getFullYear(), monthIndex: d.getMonth() });
     setViewPreference('calendario');
     setHighlightedDate(isoDate);
     setPendingJumpIso(isoDate);
   };
+
+  // Lock body scroll and handle Escape / desktop resize while a mobile drawer is open
+  useEffect(() => {
+    if (!leftDrawerOpen && !rightDrawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLeftDrawerOpen(false);
+        setRightDrawerOpen(false);
+      }
+    };
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setLeftDrawerOpen(false);
+        setRightDrawerOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [leftDrawerOpen, rightDrawerOpen]);
+
+  const mobilePeriodShortLabel =
+    mode === 'parciales'
+      ? `${semester === 1 ? '1er' : '2do'} Sem · ${partial === 1 ? '1er' : '2do'} Parcial`
+      : `Exámenes · ${
+          examPeriod === 'febrero'
+            ? 'Febrero'
+            : examPeriod === 'julio'
+              ? 'Julio'
+              : 'Diciembre'
+        }`;
+
+  const openPeriodDrawerAndFocusDate = useCallback(() => {
+    setLeftDrawerOpen(true);
+    window.setTimeout(() => {
+      document.getElementById('drawer-start-date-input')?.focus();
+    }, 180);
+  }, []);
 
   const handleExportIcs = () => {
     if (!hasStartDate && customEvaluations.length === 0) return;
@@ -1083,36 +1142,178 @@ export default function App() {
         onOpenSync={() => setSyncModalOpen(true)}
       />
 
-      <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 py-4 sm:px-6 lg:px-7 lg:py-4">
-        {/* Section Heading above the 3-column grid so all 3 columns align at the top */}
-        <h1 className="mb-3 font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[21px]">
+      <main className="mx-auto w-full max-w-[1800px] flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-7 lg:py-4">
+        {/* Desktop Section Heading above the 3-column grid */}
+        <h1 className="mb-3 hidden font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[21px] lg:block">
           {currentSchedule.title}
         </h1>
 
-        {/* 3-Column Workspace: Left Period/Date Controls | Center Calendar | Right My Courses */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[210px_minmax(0,1fr)_264px] xl:grid-cols-[224px_minmax(0,1fr)_278px]">
-          <PeriodControlsSidebar
-            mode={mode}
-            semester={semester}
-            partial={partial}
-            examPeriod={examPeriod}
-            startDate={currentStartDate}
-            hasStartDate={hasStartDate}
-            canOpenCalendar={hasStartDate}
-            firstExamIso={computed.firstExamIso}
-            lastExamIso={computed.lastExamIso}
-            effectiveView={effectiveView}
-            onSemesterChange={setSemester}
-            onPartialChange={setPartial}
-            onExamPeriodChange={setExamPeriod}
-            onStartDateChange={handleStartDateChange}
-            onViewChange={(view) => {
-              if (view === 'perpetuo') setPopoverState(null);
-              setViewPreference(view);
-            }}
-          />
+        {/* Mobile Quick Controls (< lg): Left Period Drawer | Right Courses Drawer + Inline View/Filter Bar */}
+        <div className="mb-3 space-y-2 lg:hidden">
+          <div className="grid grid-cols-2 gap-2">
+            {/* Left Drawer Trigger: Período y fecha */}
+            <button
+              type="button"
+              onClick={() => {
+                setPopoverState(null);
+                setLeftDrawerOpen(true);
+              }}
+              aria-expanded={leftDrawerOpen}
+              aria-label="Abrir selector de período y fecha"
+              className="cursor-pointer flex min-w-0 items-center justify-between gap-2 rounded-[15px] border border-black/[0.07] bg-white px-3 py-2.5 text-left shadow-[0_1px_8px_rgba(0,0,0,0.03)] transition-all active:scale-[0.98] dark:border-white/[0.09] dark:bg-[#1C1C1E]"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#409CFF]">
+                  <SlidersHorizontal className="h-4 w-4" strokeWidth={2.2} />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-[var(--font-display)] text-[12.5px] font-semibold leading-tight text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[13.5px]">
+                    {mobilePeriodShortLabel}
+                  </p>
+                  <p
+                    className={`tabular-nums mt-0.5 truncate text-[11px] leading-tight ${
+                      hasStartDate
+                        ? 'text-[#6E6E73] dark:text-[#A1A1A6]'
+                        : 'font-medium text-[#0071E3] dark:text-[#409CFF]'
+                    }`}
+                  >
+                    {hasStartDate && computed.firstExamIso && computed.lastExamIso
+                      ? `${formatCompactDateEs(computed.firstExamIso)} – ${formatCompactDateEs(computed.lastExamIso)}`
+                      : 'Elegir fecha inicio'}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[#AEAEB2] dark:text-[#636366]" />
+            </button>
 
-          <div className="min-w-0 space-y-4">
+            {/* Right Drawer Trigger: Mis materias */}
+            <button
+              type="button"
+              onClick={() => {
+                setPopoverState(null);
+                setRightDrawerOpen(true);
+              }}
+              aria-expanded={rightDrawerOpen}
+              aria-label="Abrir panel de Mis materias"
+              className="cursor-pointer flex min-w-0 items-center justify-between gap-2 rounded-[15px] border border-black/[0.07] bg-white px-3 py-2.5 text-left shadow-[0_1px_8px_rgba(0,0,0,0.03)] transition-all active:scale-[0.98] dark:border-white/[0.09] dark:bg-[#1C1C1E]"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
+                    activeConflicts.length > 0
+                      ? 'bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                      : 'bg-black/[0.05] text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#F5F5F7]'
+                  }`}
+                >
+                  {activeConflicts.length > 0 ? (
+                    <AlertTriangle className="h-4 w-4" strokeWidth={2.2} />
+                  ) : (
+                    <BookOpen className="h-4 w-4" strokeWidth={2.1} />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-[var(--font-display)] text-[12.5px] font-semibold leading-tight text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[13.5px]">
+                    Mis materias
+                  </p>
+                  {activeConflicts.length > 0 && (
+                    <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-amber-700 dark:text-amber-400">
+                      {activeConflicts.length}{' '}
+                      {activeConflicts.length === 1 ? 'choque' : 'choques'}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <ChevronRight className="h-4 w-4 shrink-0 text-[#AEAEB2] dark:text-[#636366]" />
+            </button>
+          </div>
+
+          {/* Inline View Switcher + 1-Tap "Solo mías" Filter */}
+          <div className="flex items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label="Modo de visualización"
+              className="inline-flex items-center gap-0.5 rounded-[10px] bg-black/[0.055] p-0.5 dark:bg-white/[0.07]"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (!hasStartDate) {
+                    openPeriodDrawerAndFocusDate();
+                    showToast('Elegí la fecha de inicio para ver el calendario');
+                    return;
+                  }
+                  setViewPreference('calendario');
+                }}
+                aria-pressed={effectiveView === 'calendario'}
+                className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium transition-all whitespace-nowrap ${
+                  effectiveView === 'calendario'
+                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7]'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                Calendario
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPopoverState(null);
+                  setViewPreference('perpetuo');
+                }}
+                aria-pressed={effectiveView === 'perpetuo'}
+                className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium transition-all whitespace-nowrap ${
+                  effectiveView === 'perpetuo'
+                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7]'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                Perpetuo
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOnlyMine((prev) => !prev)}
+              aria-pressed={onlyMine}
+              className={`cursor-pointer inline-flex items-center justify-center rounded-[10px] border px-3 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.97] whitespace-nowrap ${
+                onlyMine
+                  ? 'border-[#0071E3] bg-[#0071E3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.32)] dark:border-[#0A84FF] dark:bg-[#0A84FF] dark:shadow-[0_2px_8px_rgba(10,132,255,0.38)]'
+                  : 'border-black/[0.07] bg-white font-medium text-[#515154] dark:border-white/[0.09] dark:bg-[#1C1C1E] dark:text-[#AEAEB2]'
+              }`}
+            >
+              <span>Solo mis materias</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 3-Column Workspace on Desktop, Calendar-First Single Column on Mobile */}
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[210px_minmax(0,1fr)_264px] xl:grid-cols-[224px_minmax(0,1fr)_278px]">
+          <div className="hidden lg:block">
+            <PeriodControlsSidebar
+              mode={mode}
+              semester={semester}
+              partial={partial}
+              examPeriod={examPeriod}
+              startDate={currentStartDate}
+              hasStartDate={hasStartDate}
+              canOpenCalendar={hasStartDate}
+              firstExamIso={computed.firstExamIso}
+              lastExamIso={computed.lastExamIso}
+              effectiveView={effectiveView}
+              onSemesterChange={setSemester}
+              onPartialChange={setPartial}
+              onExamPeriodChange={setExamPeriod}
+              onStartDateChange={handleStartDateChange}
+              onViewChange={(view) => {
+                if (view === 'perpetuo') setPopoverState(null);
+                setViewPreference(view);
+              }}
+            />
+          </div>
+
+          <div className="min-w-0 space-y-3 sm:space-y-4">
             <AnimatePresence initial={false}>
               {activeConflicts.length > 0 && (
                 <OverlapBanner
@@ -1164,31 +1365,133 @@ export default function App() {
                     days={computed.days}
                     selectedCourseIds={activeSelectedCourseIds}
                     onlyMine={onlyMine}
+                    hasStartDate={hasStartDate}
                     onToggleCourse={handleToggleCourse}
                     onShowAllCourses={() => setOnlyMine(false)}
+                    onOpenPeriodDrawer={openPeriodDrawerAndFocusDate}
+                    onOpenCoursesDrawer={() => setRightDrawerOpen(true)}
                   />
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
 
-          <MyCoursesSidebar
-            days={computed.days}
-            selectedCourseIds={activeSelectedCourseIds}
-            customEvaluations={customEvaluations}
-            conflicts={activeConflicts}
-            onlyMine={onlyMine}
-            hasStartDate={hasStartDate}
-            onOnlyMineChange={setOnlyMine}
-            onToggleCourse={handleToggleCourse}
-            onAddCustomEvaluation={handleAddCustomEvaluation}
-            onRemoveCustomEvaluation={handleRemoveCustomEvaluation}
-            onJumpToDate={handleJumpToDate}
-            onClearSelected={handleClearSelected}
-            onExportIcs={handleExportIcs}
-          />
+          <div className="hidden lg:block">
+            <MyCoursesSidebar
+              days={computed.days}
+              selectedCourseIds={activeSelectedCourseIds}
+              customEvaluations={customEvaluations}
+              conflicts={activeConflicts}
+              onlyMine={onlyMine}
+              hasStartDate={hasStartDate}
+              onOnlyMineChange={setOnlyMine}
+              onToggleCourse={handleToggleCourse}
+              onAddCustomEvaluation={handleAddCustomEvaluation}
+              onRemoveCustomEvaluation={handleRemoveCustomEvaluation}
+              onJumpToDate={handleJumpToDate}
+              onClearSelected={handleClearSelected}
+              onExportIcs={handleExportIcs}
+            />
+          </div>
         </div>
       </main>
+
+      {/* Mobile Left Slide-Over Drawer: Período y fecha */}
+      <AnimatePresence>
+        {leftDrawerOpen && (
+          <div
+            className="fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Seleccionar período y fecha"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setLeftDrawerOpen(false)}
+              className="fixed inset-0 bg-black/35 backdrop-blur-[3px] dark:bg-black/60"
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="relative z-10 flex h-full w-[min(86vw,332px)] flex-col overflow-hidden rounded-r-[24px] border-r border-black/[0.08] bg-white shadow-[18px_0_48px_rgba(0,0,0,0.2)] dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:shadow-[18px_0_48px_rgba(0,0,0,0.65)]"
+            >
+              <PeriodControlsSidebar
+                isDrawer
+                onClose={() => setLeftDrawerOpen(false)}
+                mode={mode}
+                semester={semester}
+                partial={partial}
+                examPeriod={examPeriod}
+                startDate={currentStartDate}
+                hasStartDate={hasStartDate}
+                canOpenCalendar={hasStartDate}
+                firstExamIso={computed.firstExamIso}
+                lastExamIso={computed.lastExamIso}
+                effectiveView={effectiveView}
+                onSemesterChange={setSemester}
+                onPartialChange={setPartial}
+                onExamPeriodChange={setExamPeriod}
+                onStartDateChange={handleStartDateChange}
+                onViewChange={(view) => {
+                  if (view === 'perpetuo') setPopoverState(null);
+                  setViewPreference(view);
+                }}
+              />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile Right Slide-Over Drawer: Mis materias */}
+      <AnimatePresence>
+        {rightDrawerOpen && (
+          <div
+            className="fixed inset-0 z-50 flex justify-end lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mis materias"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setRightDrawerOpen(false)}
+              className="fixed inset-0 bg-black/35 backdrop-blur-[3px] dark:bg-black/60"
+            />
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="relative z-10 flex h-full w-[min(90vw,376px)] flex-col overflow-hidden rounded-l-[24px] border-l border-black/[0.08] bg-white shadow-[-18px_0_48px_rgba(0,0,0,0.2)] dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:shadow-[-18px_0_48px_rgba(0,0,0,0.65)]"
+            >
+              <MyCoursesSidebar
+                isDrawer
+                onClose={() => setRightDrawerOpen(false)}
+                days={computed.days}
+                selectedCourseIds={activeSelectedCourseIds}
+                customEvaluations={customEvaluations}
+                conflicts={activeConflicts}
+                onlyMine={onlyMine}
+                hasStartDate={hasStartDate}
+                onOnlyMineChange={setOnlyMine}
+                onToggleCourse={handleToggleCourse}
+                onAddCustomEvaluation={handleAddCustomEvaluation}
+                onRemoveCustomEvaluation={handleRemoveCustomEvaluation}
+                onJumpToDate={handleJumpToDate}
+                onClearSelected={handleClearSelected}
+                onExportIcs={handleExportIcs}
+              />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Clean production footer */}
       <footer className="mt-auto border-t border-black/[0.05] bg-white/50 dark:border-white/[0.07] dark:bg-[#1C1C1E]/50">
