@@ -1,14 +1,26 @@
-import { Calendar, Moon, Sun } from 'lucide-react';
+import { Calendar, Cloud, Moon, Sun } from 'lucide-react';
 import type { EvaluationMode } from '../data/calendarioPerpetuo';
+import type { SyncStatus } from './SyncModal';
 
 interface TopBarProps {
   mode: EvaluationMode;
   onModeChange: (mode: EvaluationMode) => void;
   isDark: boolean;
   onToggleTheme: () => void;
+  syncCode: string | null;
+  syncStatus: SyncStatus;
+  onOpenSync: () => void;
 }
 
-export function TopBar({ mode, onModeChange, isDark, onToggleTheme }: TopBarProps) {
+export function TopBar({
+  mode,
+  onModeChange,
+  isDark,
+  onToggleTheme,
+  syncCode,
+  syncStatus,
+  onOpenSync,
+}: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#1C1C1E]/85">
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:grid lg:h-[60px] lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-0">
@@ -53,8 +65,31 @@ export function TopBar({ mode, onModeChange, isDark, onToggleTheme }: TopBarProp
           </button>
         </nav>
 
-        {/* Zone 3: Theme Toggle */}
-        <div className="flex items-center justify-end justify-self-end">
+        {/* Zone 3: Sync Button + Theme Toggle */}
+        <div className="flex items-center justify-end gap-2 justify-self-end">
+          <button
+            type="button"
+            onClick={onOpenSync}
+            aria-label="Sincronizar dispositivos"
+            title={syncCode ? 'Sincronización activa' : 'Sincronizar dispositivos'}
+            className="cursor-pointer relative flex h-9 items-center gap-1.5 rounded-[11px] border border-black/[0.07] bg-white px-2.5 text-[12.5px] font-medium text-[#515154] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-150 hover:bg-black/[0.04] hover:text-[#1D1D1F] active:scale-[0.97] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C] sm:px-3"
+          >
+            <Cloud className="h-4 w-4 shrink-0" strokeWidth={2.1} />
+            <span className="hidden sm:inline">Sincronizar</span>
+            {syncCode && (
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  syncStatus === 'error'
+                    ? 'bg-rose-500'
+                    : syncStatus === 'syncing'
+                      ? 'animate-pulse bg-amber-400'
+                      : 'bg-emerald-500'
+                }`}
+              />
+            )}
+          </button>
+
           <button
             type="button"
             onClick={onToggleTheme}

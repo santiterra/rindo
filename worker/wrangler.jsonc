@@ -1,0 +1,52 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rindo-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://santiterra.github.io"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "RINDO_SYNC",
+      "id": "a99d5db659a54a1a874e310d2250a67e"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "RL_CREATE",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 3,
+        "period": 60
+      }
+    },
+    {
+      "name": "RL_WRITE",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 15,
+        "period": 60
+      }
+    },
+    {
+      "name": "RL_READ",
+      "namespace_id": "1003",
+      "simple": {
+        "limit": 40,
+        "period": 60
+      }
+    }
+  ]
+}

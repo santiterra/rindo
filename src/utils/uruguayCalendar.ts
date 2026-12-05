@@ -430,6 +430,12 @@ export function escapeIcsText(value: string): string {
     .replace(/,/g, '\\,');
 }
 
+const ICS_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function sanitizeIcsUidPart(value: string): string {
+  return value.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 80);
+}
+
 function formatIcsTime(time: string): string {
   const compact = time.replace(/:/g, '').trim();
   return compact.length === 4 ? `${compact}00` : compact;
@@ -489,7 +495,7 @@ export function generateIcsContent(
     for (const course of day.items) {
       if (!selectedIds.has(course.id)) continue;
 
-      const uid = `fing-${course.id}-${dateCompact}@calendario-fing.udelar.edu.uy`;
+      const uid = `fing-${sanitizeIcsUidPart(course.id)}-${dateCompact}@calendario-fing.udelar.edu.uy`;
       const summary = escapeIcsText(`${course.name} (${scheduleTitle})`);
       const location = escapeIcsText(
         course.room
@@ -504,13 +510,20 @@ export function generateIcsContent(
 
       lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${nowStamp}`);
 
-      if (course.startTime) {
-        const startCompact = formatIcsTime(course.startTime);
-        const effectiveEnd =
-          course.endTime && course.endTime > course.startTime
-            ? course.endTime
-            : addOneHourTime(course.startTime);
-        const endCompact = formatIcsTime(effectiveEnd);
+      const validStartTime =
+        course.startTime && ICS_TIME_RE.test(course.startTime.trim())
+          ? course.startTime.trim()
+          : null;
+
+      if (validStartTime) {
+        const startCompact = formatIcsTime(validStartTime);
+        const validEndTime =
+          course.endTime &&
+          ICS_TIME_RE.test(course.endTime.trim()) &&
+          course.endTime.trim() > validStartTime
+            ? course.endTime.trim()
+            : addOneHourTime(validStartTime);
+        const endCompact = formatIcsTime(validEndTime);
         lines.push(
           `DTSTART;TZID=America/Montevideo:${dateCompact}T${startCompact}`,
           `DTEND;TZID=America/Montevideo:${dateCompact}T${endCompact}`
@@ -873,7 +886,7 @@ export function generateMergedIcsContent(
     for (const course of dayItems) {
       if (!isSelected(course)) continue;
 
-      const uid = `rindo-${course.scheduleKey}-${course.id}-${dateCompact}@rindo.fing.udelar.edu.uy`;
+      const uid = `rindo-${sanitizeIcsUidPart(String(course.scheduleKey))}-${sanitizeIcsUidPart(course.id)}-${dateCompact}@rindo.fing.udelar.edu.uy`;
       const summary = escapeIcsText(`${course.name} (${course.scheduleTitle})`);
       const location = escapeIcsText(
         course.room
@@ -892,13 +905,20 @@ export function generateMergedIcsContent(
 
       lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${nowStamp}`);
 
-      if (course.startTime) {
-        const startCompact = formatIcsTime(course.startTime);
-        const effectiveEnd =
-          course.endTime && course.endTime > course.startTime
-            ? course.endTime
-            : addOneHourTime(course.startTime);
-        const endCompact = formatIcsTime(effectiveEnd);
+      const validStartTime =
+        course.startTime && ICS_TIME_RE.test(course.startTime.trim())
+          ? course.startTime.trim()
+          : null;
+
+      if (validStartTime) {
+        const startCompact = formatIcsTime(validStartTime);
+        const validEndTime =
+          course.endTime &&
+          ICS_TIME_RE.test(course.endTime.trim()) &&
+          course.endTime.trim() > validStartTime
+            ? course.endTime.trim()
+            : addOneHourTime(validStartTime);
+        const endCompact = formatIcsTime(validEndTime);
         lines.push(
           `DTSTART;TZID=America/Montevideo:${dateCompact}T${startCompact}`,
           `DTEND;TZID=America/Montevideo:${dateCompact}T${endCompact}`

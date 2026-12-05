@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DayPopover } from './components/DayPopover';
@@ -7,6 +7,7 @@ import { MyCoursesSidebar } from './components/MyCoursesSidebar';
 import { OverlapBanner } from './components/OverlapBanner';
 import { PeriodControlsSidebar } from './components/PeriodControlsSidebar';
 import { PerpetualListView } from './components/PerpetualListView';
+import { SyncModal, type SyncStatus } from './components/SyncModal';
 import { TopBar } from './components/TopBar';
 import {
   COURSE_PALETTES,
@@ -19,6 +20,20 @@ import {
   type ScheduleKey,
   type Semester,
 } from './data/calendarioPerpetuo';
+import {
+  SyncConflictError,
+  createSyncSession,
+  fetchSyncSnapshot,
+  formatSyncCode,
+  getSyncApiBaseUrl,
+  isValidSyncCode,
+  mergeSyncState,
+  normalizeSyncCode,
+  pushSyncSnapshot,
+  sanitizeSyncPayload,
+  type SyncSnapshot,
+  type SyncStatePayload,
+} from './utils/syncClient';
 import {
   applyCourseOverridesToItems,
   computeMergedCalendars,
@@ -40,6 +55,43 @@ import {
 
 const STORAGE_KEY = 'calendario-fing-v1';
 const THEME_STORAGE_KEY = 'rindo-theme';
+const SYNC_STORAGE_KEY = 'rindo-sync-v1';
+const AUTO_PUSH_DEBOUNCE_MS = 4000;
+const AUTO_PULL_COOLDOWN_MS = 30_000;
+
+interface PersistedSyncMeta {
+  code: string;
+  updatedAt: number;
+}
+
+function loadSyncMeta(): PersistedSyncMeta | null {
+  try {
+    const raw = window.localStorage.getItem(SYNC_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { code?: unknown; updatedAt?: unknown };
+    if (typeof parsed.code === 'string' && isValidSyncCode(parsed.code)) {
+      return {
+        code: normalizeSyncCode(parsed.code),
+        updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
+      };
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
+}
+
+function saveSyncMeta(meta: PersistedSyncMeta | null): void {
+  try {
+    if (!meta) {
+      window.localStorage.removeItem(SYNC_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(meta));
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
 
 type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -96,73 +148,6 @@ interface LegacyPersistedState extends Partial<PersistedState> {
   selectedCourseIds?: unknown;
 }
 
-function sanitizeCourseOverrides(raw: unknown): Record<string, CourseDetailsOverride> {
-  if (!raw || typeof raw !== 'object') return {};
-  const result: Record<string, CourseDetailsOverride> = {};
-  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
-    if (!val || typeof val !== 'object') continue;
-    const rec = val as Record<string, unknown>;
-    const startTime =
-      typeof rec.startTime === 'string' && rec.startTime.trim() ? rec.startTime.trim() : undefined;
-    const durationMinutes =
-      typeof rec.durationMinutes === 'number' &&
-      Number.isFinite(rec.durationMinutes) &&
-      rec.durationMinutes > 0
-        ? Math.round(rec.durationMinutes)
-        : undefined;
-    const room =
-      typeof rec.room === 'string' && rec.room.trim() ? rec.room.trim() : undefined;
-    if (startTime || durationMinutes || room) {
-      result[key] = { startTime, durationMinutes, room };
-    }
-  }
-  return result;
-}
-
-function sanitizeCustomEvaluations(raw: unknown): CustomEvaluation[] {
-  if (!Array.isArray(raw)) return [];
-  const valid: CustomEvaluation[] = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== 'object') continue;
-    const rec = entry as Record<string, unknown>;
-    if (
-      typeof rec.id === 'string' &&
-      typeof rec.name === 'string' &&
-      typeof rec.evaluationType === 'string' &&
-      typeof rec.isoDate === 'string' &&
-      isPlausibleStartDate(rec.isoDate)
-    ) {
-      valid.push({
-        id: rec.id,
-        name: rec.name.trim(),
-        evaluationType: rec.evaluationType.trim(),
-        isoDate: rec.isoDate,
-        colorIndex:
-          typeof rec.colorIndex === 'number' && Number.isFinite(rec.colorIndex)
-            ? Math.abs(Math.floor(rec.colorIndex)) % COURSE_PALETTES.length
-            : valid.length % COURSE_PALETTES.length,
-        startTime:
-          typeof rec.startTime === 'string' && rec.startTime.trim()
-            ? rec.startTime.trim()
-            : undefined,
-        durationMinutes:
-          typeof rec.durationMinutes === 'number' &&
-          Number.isFinite(rec.durationMinutes) &&
-          rec.durationMinutes > 0
-            ? Math.round(rec.durationMinutes)
-            : undefined,
-        endTime:
-          typeof rec.endTime === 'string' && rec.endTime.trim()
-            ? rec.endTime.trim()
-            : undefined,
-        room:
-          typeof rec.room === 'string' && rec.room.trim() ? rec.room.trim() : undefined,
-      });
-    }
-  }
-  return valid;
-}
-
 function loadInitialState(): PersistedState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -184,33 +169,13 @@ function loadInitialState(): PersistedState {
         );
       }
 
-      const startDateBySchedule: Partial<Record<ScheduleKey, string>> = {};
-      if (parsed.startDateBySchedule && typeof parsed.startDateBySchedule === 'object') {
-        const rawDates = parsed.startDateBySchedule as Record<string, unknown>;
-        for (const [key, val] of Object.entries(rawDates)) {
-          if (typeof val !== 'string') continue;
-          const mappedKey = (key === 'examenes-agosto' ? 'examenes-julio' : key) as ScheduleKey;
-          if (mappedKey in SCHEDULES) {
-            startDateBySchedule[mappedKey] = val;
-          }
-        }
-      }
-
-      return {
-        mode: parsed.mode === 'examenes' ? 'examenes' : 'parciales',
-        semester: parsed.semester === 2 ? 2 : 1,
-        partial: parsed.partial === 2 ? 2 : 1,
-        examPeriod:
-          parsed.examPeriod === 'julio' || (parsed.examPeriod as string) === 'agosto'
-            ? 'julio'
-            : parsed.examPeriod === 'diciembre'
-              ? 'diciembre'
-              : 'febrero',
+      const sanitized = sanitizeSyncPayload({
+        ...parsed,
         selectedByGroup: defaults,
-        startDateBySchedule,
-        customEvaluations: sanitizeCustomEvaluations(parsed.customEvaluations),
-        courseOverrides: sanitizeCourseOverrides(parsed.courseOverrides),
-      };
+      });
+      if (sanitized) {
+        return sanitized;
+      }
     }
   } catch {
     // Ignore storage read errors in restricted environments
@@ -342,6 +307,72 @@ export default function App() {
   const [highlightedDate, setHighlightedDate] = useState<string | null>(null);
   const [pendingJumpIso, setPendingJumpIso] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Cloud continuous sync state (Cloudflare Worker + KV)
+  const isSyncConfigured = useMemo(() => Boolean(getSyncApiBaseUrl()), []);
+  const initialSyncMeta = useMemo(() => loadSyncMeta(), []);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [syncCode, setSyncCode] = useState<string | null>(initialSyncMeta?.code ?? null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(
+    initialSyncMeta?.updatedAt || null
+  );
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(
+    initialSyncMeta?.code ? 'synced' : 'idle'
+  );
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const lastSyncedAtRef = useRef<number>(initialSyncMeta?.updatedAt ?? 0);
+  const lastSyncedJsonRef = useRef<string>('');
+  const skipNextPushRef = useRef<boolean>(false);
+  const initialPullDoneRef = useRef<boolean>(!initialSyncMeta?.code);
+  const lastPullAtRef = useRef<number>(0);
+  const hasPendingPushRef = useRef<boolean>(false);
+  const pendingPushTimerRef = useRef<number | null>(null);
+
+  const currentSyncPayload = useMemo<SyncStatePayload>(
+    () => ({
+      mode,
+      semester,
+      partial,
+      examPeriod,
+      selectedByGroup,
+      startDateBySchedule,
+      customEvaluations,
+      courseOverrides,
+    }),
+    [
+      mode,
+      semester,
+      partial,
+      examPeriod,
+      selectedByGroup,
+      startDateBySchedule,
+      customEvaluations,
+      courseOverrides,
+    ]
+  );
+
+  const currentPayloadRef = useRef<SyncStatePayload>(currentSyncPayload);
+  currentPayloadRef.current = currentSyncPayload;
+
+  const applySyncedPayload = useCallback(
+    (payload: SyncStatePayload, updatedAt: number, suppressPush: boolean) => {
+      if (suppressPush) {
+        skipNextPushRef.current = true;
+        lastSyncedJsonRef.current = JSON.stringify(payload);
+      }
+      setMode(payload.mode);
+      setSemester(payload.semester);
+      setPartial(payload.partial);
+      setExamPeriod(payload.examPeriod);
+      setSelectedByGroup(payload.selectedByGroup);
+      setStartDateBySchedule(payload.startDateBySchedule);
+      setCustomEvaluations(payload.customEvaluations);
+      setCourseOverrides(payload.courseOverrides);
+      lastSyncedAtRef.current = updatedAt;
+      setLastSyncedAt(updatedAt);
+    },
+    []
+  );
 
   // Persist user preferences locally
   useEffect(() => {
@@ -506,6 +537,286 @@ export default function App() {
     setToastMessage(msg);
   }, []);
 
+  const pushPayloadToCloud = useCallback(
+    async (
+      code: string,
+      payload: SyncStatePayload,
+      options?: { keepalive?: boolean; retryOnConflict?: boolean }
+    ) => {
+      const serialized = JSON.stringify(payload);
+      try {
+        const result = await pushSyncSnapshot(code, payload, {
+          baseUpdatedAt: lastSyncedAtRef.current || undefined,
+          keepalive: options?.keepalive,
+        });
+        lastSyncedJsonRef.current = serialized;
+        lastSyncedAtRef.current = result.updatedAt;
+        hasPendingPushRef.current = false;
+        setLastSyncedAt(result.updatedAt);
+        saveSyncMeta({ code: result.code, updatedAt: result.updatedAt });
+        setSyncStatus('synced');
+        setSyncError(null);
+      } catch (err) {
+        if (err instanceof SyncConflictError) {
+          const merged = mergeSyncState(currentPayloadRef.current, err.remote.payload);
+          applySyncedPayload(merged, err.remote.updatedAt, true);
+          saveSyncMeta({ code: err.remote.code, updatedAt: err.remote.updatedAt });
+          if (options?.retryOnConflict !== false) {
+            try {
+              const retried = await pushSyncSnapshot(code, merged, {
+                baseUpdatedAt: err.remote.updatedAt,
+                keepalive: options?.keepalive,
+              });
+              lastSyncedJsonRef.current = JSON.stringify(merged);
+              lastSyncedAtRef.current = retried.updatedAt;
+              hasPendingPushRef.current = false;
+              setLastSyncedAt(retried.updatedAt);
+              saveSyncMeta({ code: retried.code, updatedAt: retried.updatedAt });
+              setSyncStatus('synced');
+              setSyncError(null);
+              return;
+            } catch (retryErr) {
+              setSyncStatus('error');
+              setSyncError(
+                retryErr instanceof Error
+                  ? retryErr.message
+                  : 'No se pudieron guardar los cambios combinados'
+              );
+              return;
+            }
+          }
+          hasPendingPushRef.current = false;
+          setSyncStatus('synced');
+          setSyncError(null);
+          return;
+        }
+        setSyncStatus('error');
+        setSyncError(err instanceof Error ? err.message : 'No se pudieron guardar los cambios');
+      }
+    },
+    [applySyncedPayload]
+  );
+
+  const pullFromCloud = useCallback(
+    async (code: string, notifyIfUpdated: boolean, force = false) => {
+      if (!isSyncConfigured) return;
+      const now = Date.now();
+      if (!force && now - lastPullAtRef.current < AUTO_PULL_COOLDOWN_MS) {
+        return;
+      }
+      lastPullAtRef.current = now;
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        const snapshot = await fetchSyncSnapshot(code);
+        if (snapshot.updatedAt > lastSyncedAtRef.current) {
+          applySyncedPayload(snapshot.payload, snapshot.updatedAt, true);
+          saveSyncMeta({ code: snapshot.code, updatedAt: snapshot.updatedAt });
+          hasPendingPushRef.current = false;
+          if (notifyIfUpdated) {
+            showToast('Calendario actualizado desde la nube');
+          }
+        } else {
+          skipNextPushRef.current = false;
+          lastSyncedJsonRef.current = JSON.stringify(currentPayloadRef.current);
+          if (notifyIfUpdated) {
+            showToast('Tu calendario ya está al día');
+          }
+        }
+        setSyncStatus('synced');
+      } catch (err) {
+        setSyncStatus('error');
+        setSyncError(err instanceof Error ? err.message : 'Error de sincronización');
+      } finally {
+        initialPullDoneRef.current = true;
+      }
+    },
+    [isSyncConfigured, applySyncedPayload, showToast]
+  );
+
+  // Pull latest remote snapshot on load, respect cooldown on visibility restore,
+  // and flush pending edits when leaving the page
+  useEffect(() => {
+    if (!syncCode || !isSyncConfigured) return;
+    if (!initialPullDoneRef.current) {
+      void pullFromCloud(syncCode, false, true);
+    }
+
+    const flushPendingPush = () => {
+      if (!hasPendingPushRef.current || !initialPullDoneRef.current) return;
+      if (pendingPushTimerRef.current !== null) {
+        window.clearTimeout(pendingPushTimerRef.current);
+        pendingPushTimerRef.current = null;
+      }
+      void pushPayloadToCloud(syncCode, currentPayloadRef.current, {
+        keepalive: true,
+        retryOnConflict: false,
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void pullFromCloud(syncCode, false, false);
+      } else if (document.visibilityState === 'hidden') {
+        flushPendingPush();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', flushPendingPush);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', flushPendingPush);
+    };
+  }, [syncCode, isSyncConfigured, pullFromCloud, pushPayloadToCloud]);
+
+  // Synchronize multiple tabs in the same browser via localStorage events without hitting Cloudflare KV
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = sanitizeSyncPayload(JSON.parse(e.newValue));
+          if (parsed) {
+            applySyncedPayload(parsed, lastSyncedAtRef.current, true);
+          }
+        } catch {
+          // Ignore malformed storage events
+        }
+      } else if (e.key === SYNC_STORAGE_KEY) {
+        if (!e.newValue) {
+          setSyncCode(null);
+          setLastSyncedAt(null);
+          setSyncStatus('idle');
+          setSyncError(null);
+          lastSyncedAtRef.current = 0;
+          lastSyncedJsonRef.current = '';
+          hasPendingPushRef.current = false;
+          initialPullDoneRef.current = true;
+          return;
+        }
+        try {
+          const parsed = JSON.parse(e.newValue) as { code?: unknown; updatedAt?: unknown };
+          if (typeof parsed.code === 'string' && isValidSyncCode(parsed.code)) {
+            const code = normalizeSyncCode(parsed.code);
+            const updatedAt = typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0;
+            lastSyncedAtRef.current = updatedAt;
+            initialPullDoneRef.current = true;
+            setSyncCode(code);
+            setLastSyncedAt(updatedAt || null);
+            setSyncStatus('synced');
+          }
+        } catch {
+          // Ignore malformed sync meta events
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [applySyncedPayload]);
+
+  // Debounced auto-push whenever local state changes while linked
+  useEffect(() => {
+    if (!syncCode || !isSyncConfigured || !initialPullDoneRef.current) return;
+    const serialized = JSON.stringify(currentSyncPayload);
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      lastSyncedJsonRef.current = serialized;
+      hasPendingPushRef.current = false;
+      return;
+    }
+    if (serialized === lastSyncedJsonRef.current) {
+      hasPendingPushRef.current = false;
+      return;
+    }
+
+    hasPendingPushRef.current = true;
+    setSyncStatus('syncing');
+    const timerId = window.setTimeout(() => {
+      pendingPushTimerRef.current = null;
+      void pushPayloadToCloud(syncCode, currentSyncPayload);
+    }, AUTO_PUSH_DEBOUNCE_MS);
+    pendingPushTimerRef.current = timerId;
+
+    return () => {
+      window.clearTimeout(timerId);
+      if (pendingPushTimerRef.current === timerId) {
+        pendingPushTimerRef.current = null;
+      }
+    };
+  }, [syncCode, isSyncConfigured, currentSyncPayload, pushPayloadToCloud]);
+
+  const handleCreateSyncCode = useCallback(
+    async (turnstileToken?: string) => {
+      const result = await createSyncSession(currentPayloadRef.current, { turnstileToken });
+      const serialized = JSON.stringify(currentPayloadRef.current);
+      skipNextPushRef.current = true;
+      initialPullDoneRef.current = true;
+      hasPendingPushRef.current = false;
+      lastPullAtRef.current = Date.now();
+      lastSyncedJsonRef.current = serialized;
+      lastSyncedAtRef.current = result.updatedAt;
+      setSyncCode(result.code);
+      setLastSyncedAt(result.updatedAt);
+      setSyncStatus('synced');
+      setSyncError(null);
+      saveSyncMeta({ code: result.code, updatedAt: result.updatedAt });
+      showToast(`Código ${formatSyncCode(result.code)} creado y vinculado`);
+    },
+    [showToast]
+  );
+
+  const handleLinkSnapshot = useCallback(
+    async (snapshot: SyncSnapshot, strategy: 'replace' | 'merge') => {
+      initialPullDoneRef.current = true;
+      hasPendingPushRef.current = false;
+      lastPullAtRef.current = Date.now();
+
+      if (strategy === 'replace') {
+        applySyncedPayload(snapshot.payload, snapshot.updatedAt, true);
+        setSyncCode(snapshot.code);
+        setSyncStatus('synced');
+        setSyncError(null);
+        saveSyncMeta({ code: snapshot.code, updatedAt: snapshot.updatedAt });
+        showToast(`Vinculado con el código ${formatSyncCode(snapshot.code)}`);
+        return;
+      }
+
+      const merged = mergeSyncState(currentPayloadRef.current, snapshot.payload);
+      const pushed = await pushSyncSnapshot(snapshot.code, merged, {
+        baseUpdatedAt: snapshot.updatedAt,
+      });
+      applySyncedPayload(merged, pushed.updatedAt, true);
+      setSyncCode(snapshot.code);
+      setSyncStatus('synced');
+      setSyncError(null);
+      saveSyncMeta({ code: snapshot.code, updatedAt: pushed.updatedAt });
+      showToast(`Datos combinados y vinculados (${formatSyncCode(snapshot.code)})`);
+    },
+    [applySyncedPayload, showToast]
+  );
+
+  const handleSyncNow = useCallback(async () => {
+    if (!syncCode) return;
+    await pullFromCloud(syncCode, true, true);
+  }, [syncCode, pullFromCloud]);
+
+  const handleUnlinkSync = useCallback(() => {
+    if (pendingPushTimerRef.current !== null) {
+      window.clearTimeout(pendingPushTimerRef.current);
+      pendingPushTimerRef.current = null;
+    }
+    setSyncCode(null);
+    setLastSyncedAt(null);
+    setSyncStatus('idle');
+    setSyncError(null);
+    lastSyncedAtRef.current = 0;
+    lastSyncedJsonRef.current = '';
+    hasPendingPushRef.current = false;
+    initialPullDoneRef.current = true;
+    saveSyncMeta(null);
+    showToast('Dispositivo desvinculado');
+  }, [showToast]);
+
   useEffect(() => {
     if (!toastMessage) return;
     const timer = window.setTimeout(() => setToastMessage(null), 2800);
@@ -569,15 +880,20 @@ export default function App() {
         ? (customEvaluations[customEvaluations.length - 1].colorIndex + 1) %
           COURSE_PALETTES.length
         : 2; // lavender start so it stands out nicely
+    const cleanName = data.name.trim().slice(0, 120);
+    const cleanType = data.evaluationType.trim().slice(0, 60);
+    const cleanRoom = data.room?.trim().slice(0, 120) || undefined;
+    if (!cleanName || !cleanType) return;
+
     const newEval: CustomEvaluation = {
       id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: data.name,
-      evaluationType: data.evaluationType,
+      name: cleanName,
+      evaluationType: cleanType,
       isoDate: data.isoDate,
       colorIndex: nextColorIndex,
       startTime: data.startTime,
       durationMinutes: data.durationMinutes,
-      room: data.room,
+      room: cleanRoom,
     };
     setCustomEvaluations((prev) => [...prev, newEval]);
 
@@ -587,7 +903,7 @@ export default function App() {
       setViewPreference('calendario');
       setHighlightedDate(data.isoDate);
     }
-    showToast(`Se sumó "${data.name}" (${data.evaluationType}) al calendario`);
+    showToast(`Se sumó "${cleanName}" (${cleanType}) al calendario`);
   };
 
   const handleUpdateCustomEvaluation = (
@@ -602,19 +918,24 @@ export default function App() {
     }
   ) => {
     if (!isPlausibleStartDate(updates.isoDate)) return;
+    const cleanName = updates.name.trim().slice(0, 120);
+    const cleanType = updates.evaluationType.trim().slice(0, 60);
+    const cleanRoom = updates.room?.trim().slice(0, 120) || undefined;
+    if (!cleanName || !cleanType) return;
+
     const previous = customEvaluations.find((ev) => ev.id === id);
     setCustomEvaluations((prev) =>
       prev.map((ev) =>
         ev.id === id
           ? {
               ...ev,
-              name: updates.name,
-              evaluationType: updates.evaluationType,
+              name: cleanName,
+              evaluationType: cleanType,
               isoDate: updates.isoDate,
               startTime: updates.startTime,
               durationMinutes: updates.durationMinutes,
               endTime: undefined,
-              room: updates.room,
+              room: cleanRoom,
             }
           : ev
       )
@@ -629,7 +950,7 @@ export default function App() {
         setHighlightedDate(updates.isoDate);
       }
     }
-    showToast(`Se actualizó "${updates.name}"`);
+    showToast(`Se actualizó "${cleanName}"`);
   };
 
   const handleUpdateCourseDetails = (
@@ -638,7 +959,8 @@ export default function App() {
     details: CourseDetailsOverride
   ) => {
     const key = getCourseOverrideKey(targetScheduleKey, courseId);
-    const hasValues = Boolean(details.startTime || details.durationMinutes || details.room);
+    const cleanRoom = details.room?.trim().slice(0, 120) || undefined;
+    const hasValues = Boolean(details.startTime || details.durationMinutes || cleanRoom);
     setCourseOverrides((prev) => {
       if (!hasValues) {
         const next = { ...prev };
@@ -650,7 +972,7 @@ export default function App() {
         [key]: {
           startTime: details.startTime,
           durationMinutes: details.durationMinutes,
-          room: details.room,
+          room: cleanRoom,
         },
       };
     });
@@ -756,6 +1078,9 @@ export default function App() {
         onModeChange={setMode}
         isDark={isDark}
         onToggleTheme={handleToggleTheme}
+        syncCode={syncCode}
+        syncStatus={syncStatus}
+        onOpenSync={() => setSyncModalOpen(true)}
       />
 
       <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 py-4 sm:px-6 lg:px-7 lg:py-4">
@@ -893,6 +1218,25 @@ export default function App() {
             onUpdateCourseDetails={handleUpdateCourseDetails}
             onRemoveCustomEvaluation={handleRemoveCustomEvaluation}
             onClose={handleClosePopover}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Cloud Sync Modal */}
+      <AnimatePresence>
+        {syncModalOpen && (
+          <SyncModal
+            syncCode={syncCode}
+            syncStatus={syncStatus}
+            syncError={syncError}
+            lastSyncedAt={lastSyncedAt}
+            isConfigured={isSyncConfigured}
+            onCreateCode={handleCreateSyncCode}
+            onLookupCode={(code) => fetchSyncSnapshot(code)}
+            onLinkSnapshot={handleLinkSnapshot}
+            onSyncNow={handleSyncNow}
+            onUnlink={handleUnlinkSync}
+            onClose={() => setSyncModalOpen(false)}
           />
         )}
       </AnimatePresence>

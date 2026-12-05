@@ -25,3 +25,12 @@ pnpm-debug.log*
 # Source prototype zip & reference PDFs (kept locally)
 fing-calendar-planner-*.zip
 *.pdf
+
+# Environment & Cloudflare Wrangler
+.env
+.env.*
+!.env.example
+.dev.vars
+worker/.dev.vars
+.wrangler/
+worker/.wrangler/
