@@ -22,5 +22,6 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Source prototype zip (kept locally)
+# Source prototype zip & reference PDFs (kept locally)
 fing-calendar-planner-*.zip
+*.pdf
