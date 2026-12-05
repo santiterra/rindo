@@ -45,6 +45,11 @@ export function MonthlyCalendarView({
   onShowAllCourses,
 }: MonthlyCalendarViewProps) {
   const cells = useMemo(() => buildMonthGrid(year, monthIndex), [year, monthIndex]);
+  const rowCount = cells.length / 7;
+  const desktopCellHeightClass =
+    rowCount >= 6
+      ? 'lg:min-h-[clamp(72px,calc((100vh-355px)/6),112px)]'
+      : 'lg:min-h-[clamp(82px,calc((100vh-355px)/5),128px)]';
 
   // Dynamically compute Uruguay holidays for the viewed year ± 1 so browsing far years stays accurate
   const monthHolidaysMap = useMemo(
@@ -70,9 +75,9 @@ export function MonthlyCalendarView({
   return (
     <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
       {/* Calendar Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] px-5 py-3 dark:border-white/[0.07] sm:px-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <h2 className="font-[var(--font-display)] text-[17px] font-semibold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
             {formatMonthYearEs(year, monthIndex)}
           </h2>
           {computed.firstExamIso && computed.lastExamIso && (
@@ -145,7 +150,7 @@ export function MonthlyCalendarView({
         {WEEKDAY_HEADERS.map((label, idx) => (
           <div
             key={label}
-            className={`px-1 py-2.5 text-center text-[11.5px] font-medium tracking-[0.01em] sm:px-2 sm:text-[12px] ${
+            className={`px-1 py-1.5 text-center text-[11px] font-medium tracking-[0.01em] sm:px-2 sm:text-[11.5px] ${
               idx === 6
                 ? 'text-[#AEAEB2] dark:text-[#636366]'
                 : 'text-[#6E6E73] dark:text-[#A1A1A6]'
@@ -201,7 +206,7 @@ export function MonthlyCalendarView({
               aria-label={`${cell.iso}${primaryBadge ? `, Día ${primaryBadge.perpetualDay}` : ''}${
                 holidayName ? `, Feriado ${holidayName}` : ''
               }${visibleItems.length > 0 ? `, ${visibleItems.length} evaluaciones` : ''}`}
-              className={`cursor-pointer group relative flex min-h-[74px] flex-col items-stretch p-1.5 text-left transition-all duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3] dark:focus-visible:ring-[#0A84FF] sm:min-h-[116px] sm:p-2 ${cellBg} ${
+              className={`cursor-pointer group relative flex min-h-[70px] flex-col items-stretch p-1.5 text-left transition-all duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3] dark:focus-visible:ring-[#0A84FF] sm:min-h-[96px] sm:p-1.5 ${desktopCellHeightClass} ${cellBg} ${
                 !isLastCol ? 'border-r border-black/[0.05] dark:border-white/[0.06]' : ''
               } ${!isLastRow ? 'border-b border-black/[0.05] dark:border-white/[0.06]' : ''} ${
                 isActive
@@ -220,9 +225,9 @@ export function MonthlyCalendarView({
               )}
 
               {/* Top row: date number + overlap indicator */}
-              <div className="mb-1 flex items-center justify-between gap-0.5 sm:mb-1.5 sm:gap-1">
+              <div className="mb-1 flex items-center justify-between gap-0.5 sm:gap-1">
                 <span
-                  className={`tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] font-medium transition-colors sm:text-[12.5px] ${
+                  className={`tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11.5px] font-medium transition-colors sm:text-[12px] ${
                     cell.isToday
                       ? 'bg-[#0071E3] font-semibold text-white dark:bg-[#0A84FF]'
                       : !cell.inCurrentMonth
@@ -302,7 +307,7 @@ export function MonthlyCalendarView({
 
               {/* Desktop (>= 640px): Soft pastel blocks with vertical left accent bar */}
               {visibleItems.length > 0 && (
-                <div className="hidden flex-1 flex-col gap-1 overflow-hidden sm:flex">
+                <div className="hidden flex-1 flex-col gap-[3px] overflow-hidden sm:flex">
                   {visibleItems.slice(0, 3).map((course: SyncedCalendarItem) => {
                     const palette =
                       COURSE_PALETTES[course.colorIndex % COURSE_PALETTES.length];
@@ -322,7 +327,7 @@ export function MonthlyCalendarView({
                             ? `inset 0 0 0 1px ${palette.accent}`
                             : undefined,
                         }}
-                        className="relative flex items-center justify-between gap-1 overflow-hidden rounded-[6px] py-[3px] pl-2 pr-1.5"
+                        className="relative flex items-center justify-between gap-1 overflow-hidden rounded-[5px] py-[2px] pl-2 pr-1.5"
                       >
                         <span
                           aria-hidden="true"
@@ -361,7 +366,7 @@ export function MonthlyCalendarView({
       </div>
 
       {/* Quiet bottom legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 text-[12px] text-[#6E6E73] dark:border-white/[0.07] dark:bg-[#161618] dark:text-[#A1A1A6] sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-2 text-[11.5px] text-[#6E6E73] dark:border-white/[0.07] dark:bg-[#161618] dark:text-[#A1A1A6] sm:px-6">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>Hacé clic en cualquier día para ver el detalle y elegir materias</span>
           <span aria-hidden="true" className="hidden sm:inline">

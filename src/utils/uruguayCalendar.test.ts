@@ -459,6 +459,9 @@ describe('multi-period calendar synchronization & selection groups', () => {
           evaluationType: 'Defensa',
           isoDate: '2026-10-29',
           colorIndex: 2,
+          startTime: '14:30',
+          durationMinutes: 90,
+          room: 'Aulario Salón B01',
         },
         {
           id: 'custom-2',
@@ -466,8 +469,23 @@ describe('multi-period calendar synchronization & selection groups', () => {
           evaluationType: 'Prueba final',
           isoDate: '2026-11-15',
           colorIndex: 3,
+          startTime: '09:00',
         },
-      ]
+        {
+          id: 'custom-3',
+          name: 'Seminario',
+          evaluationType: 'Entrega',
+          isoDate: '2026-11-20',
+          colorIndex: 4,
+        },
+      ],
+      {
+        'parciales-s2-p2:gal2': {
+          startTime: '08:30',
+          durationMinutes: 150,
+          room: 'Aulario Salón B01',
+        },
+      }
     );
 
     const oct29Items = merged.dateToItems.get('2026-10-29') ?? [];
@@ -493,7 +511,19 @@ describe('multi-period calendar synchronization & selection groups', () => {
     const ics = generateMergedIcsContent('Rindo - Test', merged.dateToItems, isSelected);
     expect(ics).toContain('SUMMARY:Taller de Programación (Defensa)');
     expect(ics).toContain('DESCRIPTION:Defensa · Fecha personalizada');
+    expect(ics).toContain('DTSTART;TZID=America/Montevideo:20261029T143000');
+    expect(ics).toContain('DTEND;TZID=America/Montevideo:20261029T160000');
+    expect(ics).toContain('LOCATION:Aulario Salón B01');
+    // Official course with override (08:30 + 150 min = 11:00)
+    expect(ics).toContain('DTSTART;TZID=America/Montevideo:20261029T083000');
+    expect(ics).toContain('DTEND;TZID=America/Montevideo:20261029T110000');
+    expect(ics).toContain('LOCATION:FING UdelaR - Aulario Salón B01');
+    // Custom with startTime only defaults DTEND to +1 hour
     expect(ics).toContain('SUMMARY:Proyecto de Grado (Prueba final)');
-    expect(ics).toContain('DTSTART;VALUE=DATE:20261115');
+    expect(ics).toContain('DTSTART;TZID=America/Montevideo:20261115T090000');
+    expect(ics).toContain('DTEND;TZID=America/Montevideo:20261115T100000');
+    // Custom without startTime remains an all-day event
+    expect(ics).toContain('SUMMARY:Seminario (Entrega)');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261120');
   });
 });

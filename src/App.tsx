@@ -20,6 +20,7 @@ import {
   type Semester,
 } from './data/calendarioPerpetuo';
 import {
+  applyCourseOverridesToItems,
   computeMergedCalendars,
   computeScheduleDates,
   downloadIcsFile,
@@ -27,9 +28,11 @@ import {
   findSelectedOverlaps,
   generateIcsContent,
   generateMergedIcsContent,
+  getCourseOverrideKey,
   getSelectionGroupKey,
   getUruguayHolidaysForYears,
   parseIsoDate,
+  type CourseDetailsOverride,
   type CustomEvaluation,
   type SelectionGroupKey,
   type SyncedCalendarItem,
@@ -86,10 +89,34 @@ interface PersistedState {
   selectedByGroup: Record<SelectionGroupKey, string[]>;
   startDateBySchedule: Partial<Record<ScheduleKey, string>>;
   customEvaluations: CustomEvaluation[];
+  courseOverrides: Record<string, CourseDetailsOverride>;
 }
 
 interface LegacyPersistedState extends Partial<PersistedState> {
   selectedCourseIds?: unknown;
+}
+
+function sanitizeCourseOverrides(raw: unknown): Record<string, CourseDetailsOverride> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, CourseDetailsOverride> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!val || typeof val !== 'object') continue;
+    const rec = val as Record<string, unknown>;
+    const startTime =
+      typeof rec.startTime === 'string' && rec.startTime.trim() ? rec.startTime.trim() : undefined;
+    const durationMinutes =
+      typeof rec.durationMinutes === 'number' &&
+      Number.isFinite(rec.durationMinutes) &&
+      rec.durationMinutes > 0
+        ? Math.round(rec.durationMinutes)
+        : undefined;
+    const room =
+      typeof rec.room === 'string' && rec.room.trim() ? rec.room.trim() : undefined;
+    if (startTime || durationMinutes || room) {
+      result[key] = { startTime, durationMinutes, room };
+    }
+  }
+  return result;
 }
 
 function sanitizeCustomEvaluations(raw: unknown): CustomEvaluation[] {
@@ -114,6 +141,22 @@ function sanitizeCustomEvaluations(raw: unknown): CustomEvaluation[] {
           typeof rec.colorIndex === 'number' && Number.isFinite(rec.colorIndex)
             ? Math.abs(Math.floor(rec.colorIndex)) % COURSE_PALETTES.length
             : valid.length % COURSE_PALETTES.length,
+        startTime:
+          typeof rec.startTime === 'string' && rec.startTime.trim()
+            ? rec.startTime.trim()
+            : undefined,
+        durationMinutes:
+          typeof rec.durationMinutes === 'number' &&
+          Number.isFinite(rec.durationMinutes) &&
+          rec.durationMinutes > 0
+            ? Math.round(rec.durationMinutes)
+            : undefined,
+        endTime:
+          typeof rec.endTime === 'string' && rec.endTime.trim()
+            ? rec.endTime.trim()
+            : undefined,
+        room:
+          typeof rec.room === 'string' && rec.room.trim() ? rec.room.trim() : undefined,
       });
     }
   }
@@ -166,6 +209,7 @@ function loadInitialState(): PersistedState {
         selectedByGroup: defaults,
         startDateBySchedule,
         customEvaluations: sanitizeCustomEvaluations(parsed.customEvaluations),
+        courseOverrides: sanitizeCourseOverrides(parsed.courseOverrides),
       };
     }
   } catch {
@@ -180,6 +224,7 @@ function loadInitialState(): PersistedState {
     selectedByGroup: createDefaultSelectedByGroup(),
     startDateBySchedule: {},
     customEvaluations: [],
+    courseOverrides: {},
   };
 }
 
@@ -231,6 +276,9 @@ export default function App() {
   const [customEvaluations, setCustomEvaluations] = useState<CustomEvaluation[]>(
     initial.customEvaluations
   );
+  const [courseOverrides, setCourseOverrides] = useState<
+    Record<string, CourseDetailsOverride>
+  >(initial.courseOverrides);
 
   const scheduleKey = getScheduleKey(mode, semester, partial, examPeriod);
   const activeGroupKey = getSelectionGroupKey(scheduleKey);
@@ -259,7 +307,7 @@ export default function App() {
   );
 
   const [viewPreference, setViewPreference] = useState<'calendario' | 'perpetuo'>(() =>
-    currentStartDate || initial.customEvaluations.length > 0 ? 'calendario' : 'perpetuo'
+    currentStartDate ? 'calendario' : 'perpetuo'
   );
   const [onlyMine, setOnlyMine] = useState(false);
 
@@ -306,6 +354,7 @@ export default function App() {
         selectedByGroup,
         startDateBySchedule,
         customEvaluations,
+        courseOverrides,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -319,21 +368,33 @@ export default function App() {
     selectedByGroup,
     startDateBySchedule,
     customEvaluations,
+    courseOverrides,
   ]);
 
   const validStartDate = isPlausibleStartDate(currentStartDate) ? currentStartDate : null;
 
+  const currentItemsWithOverrides = useMemo(
+    () => applyCourseOverridesToItems(currentSchedule.items, scheduleKey, courseOverrides),
+    [currentSchedule.items, scheduleKey, courseOverrides]
+  );
+
   // Compute real dates from perpetual schedule (always skipping Sundays & Uruguay holidays)
   const computed = useMemo(
-    () => computeScheduleDates(currentSchedule.items, validStartDate),
-    [currentSchedule.items, validStartDate]
+    () => computeScheduleDates(currentItemsWithOverrides, validStartDate),
+    [currentItemsWithOverrides, validStartDate]
   );
 
   // Merge all periods that have a start date loaded + custom evaluations onto the monthly calendar
   const mergedCalendar = useMemo(
     () =>
-      computeMergedCalendars(SCHEDULES, startDateBySchedule, scheduleKey, customEvaluations),
-    [startDateBySchedule, scheduleKey, customEvaluations]
+      computeMergedCalendars(
+        SCHEDULES,
+        startDateBySchedule,
+        scheduleKey,
+        customEvaluations,
+        courseOverrides
+      ),
+    [startDateBySchedule, scheduleKey, customEvaluations, courseOverrides]
   );
   const isMultiPeriod = mergedCalendar.activePeriods.length > 1;
 
@@ -360,8 +421,7 @@ export default function App() {
   );
 
   const hasStartDate = Boolean(validStartDate && computed.firstExamIso);
-  const canOpenCalendar = hasStartDate || customEvaluations.length > 0;
-  const effectiveView: 'calendario' | 'perpetuo' = canOpenCalendar
+  const effectiveView: 'calendario' | 'perpetuo' = hasStartDate
     ? viewPreference
     : 'perpetuo';
 
@@ -382,7 +442,7 @@ export default function App() {
         setCalendarMonthState({ year: d.getFullYear(), monthIndex: d.getMonth() });
       }
       setViewPreference('calendario');
-    } else if (customEvaluations.length === 0) {
+    } else {
       setViewPreference('perpetuo');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -476,7 +536,7 @@ export default function App() {
         });
         setViewPreference('calendario');
       }
-    } else if (customEvaluations.length === 0) {
+    } else {
       setViewPreference('perpetuo');
     }
   };
@@ -499,6 +559,9 @@ export default function App() {
     name: string;
     evaluationType: string;
     isoDate: string;
+    startTime?: string;
+    durationMinutes?: number;
+    room?: string;
   }) => {
     if (!isPlausibleStartDate(data.isoDate)) return;
     const nextColorIndex =
@@ -512,16 +575,86 @@ export default function App() {
       evaluationType: data.evaluationType,
       isoDate: data.isoDate,
       colorIndex: nextColorIndex,
+      startTime: data.startTime,
+      durationMinutes: data.durationMinutes,
+      room: data.room,
     };
     setCustomEvaluations((prev) => [...prev, newEval]);
 
     const parsed = parseIsoDate(data.isoDate);
-    if (parsed) {
+    if (parsed && hasStartDate) {
       setCalendarMonthState({ year: parsed.getFullYear(), monthIndex: parsed.getMonth() });
       setViewPreference('calendario');
       setHighlightedDate(data.isoDate);
     }
     showToast(`Se sumó "${data.name}" (${data.evaluationType}) al calendario`);
+  };
+
+  const handleUpdateCustomEvaluation = (
+    id: string,
+    updates: {
+      name: string;
+      evaluationType: string;
+      isoDate: string;
+      startTime?: string;
+      durationMinutes?: number;
+      room?: string;
+    }
+  ) => {
+    if (!isPlausibleStartDate(updates.isoDate)) return;
+    const previous = customEvaluations.find((ev) => ev.id === id);
+    setCustomEvaluations((prev) =>
+      prev.map((ev) =>
+        ev.id === id
+          ? {
+              ...ev,
+              name: updates.name,
+              evaluationType: updates.evaluationType,
+              isoDate: updates.isoDate,
+              startTime: updates.startTime,
+              durationMinutes: updates.durationMinutes,
+              endTime: undefined,
+              room: updates.room,
+            }
+          : ev
+      )
+    );
+
+    // If the date changed, jump to the new date on the calendar
+    if (previous && previous.isoDate !== updates.isoDate) {
+      const parsed = parseIsoDate(updates.isoDate);
+      if (parsed) {
+        setPopoverState(null);
+        setCalendarMonthState({ year: parsed.getFullYear(), monthIndex: parsed.getMonth() });
+        setHighlightedDate(updates.isoDate);
+      }
+    }
+    showToast(`Se actualizó "${updates.name}"`);
+  };
+
+  const handleUpdateCourseDetails = (
+    targetScheduleKey: ScheduleKey,
+    courseId: string,
+    details: CourseDetailsOverride
+  ) => {
+    const key = getCourseOverrideKey(targetScheduleKey, courseId);
+    const hasValues = Boolean(details.startTime || details.durationMinutes || details.room);
+    setCourseOverrides((prev) => {
+      if (!hasValues) {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return {
+        ...prev,
+        [key]: {
+          startTime: details.startTime,
+          durationMinutes: details.durationMinutes,
+          room: details.room,
+        },
+      };
+    });
+    showToast(hasValues ? 'Datos de la evaluación actualizados' : 'Datos de la evaluación limpiados');
   };
 
   const handleRemoveCustomEvaluation = (id: string) => {
@@ -567,6 +700,7 @@ export default function App() {
   };
 
   const handleJumpToDate = (isoDate: string) => {
+    if (!hasStartDate) return;
     const d = parseIsoDate(isoDate);
     if (!d) return;
     setPopoverState(null);
@@ -577,7 +711,7 @@ export default function App() {
   };
 
   const handleExportIcs = () => {
-    if (!canOpenCalendar) return;
+    if (!hasStartDate && customEvaluations.length === 0) return;
     if (isMultiPeriod || customEvaluations.length > 0) {
       const content = generateMergedIcsContent(
         isMultiPeriod ? 'Rindo - Calendario sincronizado' : `Rindo - ${currentSchedule.title}`,
@@ -624,14 +758,14 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
       />
 
-      <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 py-6 sm:px-6 lg:px-7 lg:py-7">
+      <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 py-4 sm:px-6 lg:px-7 lg:py-4">
         {/* Section Heading above the 3-column grid so all 3 columns align at the top */}
-        <h1 className="mb-5 font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[24px]">
+        <h1 className="mb-3 font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[21px]">
           {currentSchedule.title}
         </h1>
 
         {/* 3-Column Workspace: Left Period/Date Controls | Center Calendar | Right My Courses */}
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)_272px] xl:grid-cols-[240px_minmax(0,1fr)_292px]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[210px_minmax(0,1fr)_264px] xl:grid-cols-[224px_minmax(0,1fr)_278px]">
           <PeriodControlsSidebar
             mode={mode}
             semester={semester}
@@ -639,7 +773,7 @@ export default function App() {
             examPeriod={examPeriod}
             startDate={currentStartDate}
             hasStartDate={hasStartDate}
-            canOpenCalendar={canOpenCalendar}
+            canOpenCalendar={hasStartDate}
             firstExamIso={computed.firstExamIso}
             lastExamIso={computed.lastExamIso}
             effectiveView={effectiveView}
@@ -658,7 +792,7 @@ export default function App() {
               {activeConflicts.length > 0 && (
                 <OverlapBanner
                   conflicts={activeConflicts}
-                  canJumpToDate={canOpenCalendar}
+                  canJumpToDate={hasStartDate}
                   onJumpToDate={handleJumpToDate}
                 />
               )}
@@ -733,7 +867,7 @@ export default function App() {
 
       {/* Clean production footer */}
       <footer className="mt-auto border-t border-black/[0.05] bg-white/50 dark:border-white/[0.07] dark:bg-[#1C1C1E]/50">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12px] text-[#86868B] dark:text-[#8E8E93] sm:px-6 lg:px-7">
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[11.5px] text-[#86868B] dark:text-[#8E8E93] sm:px-6 lg:px-7">
           <span>
             Rindo · Facultad de Ingeniería (FING · UdelaR)
           </span>
@@ -755,6 +889,8 @@ export default function App() {
             items={popoverItems}
             isItemSelected={isItemSelected}
             onToggleCourse={handleToggleCourse}
+            onUpdateCustomEvaluation={handleUpdateCustomEvaluation}
+            onUpdateCourseDetails={handleUpdateCourseDetails}
             onRemoveCustomEvaluation={handleRemoveCustomEvaluation}
             onClose={handleClosePopover}
           />

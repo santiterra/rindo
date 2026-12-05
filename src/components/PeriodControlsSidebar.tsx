@@ -51,7 +51,7 @@ export function PeriodControlsSidebar({
   return (
     <aside
       aria-label="Configuración del período y fechas"
-      className="flex flex-col overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[84px]"
+      className="flex flex-col overflow-hidden rounded-[20px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[72px]"
     >
       {/* Header */}
       <div className="border-b border-black/[0.05] px-5 pb-4 pt-5 dark:border-white/[0.07]">
@@ -223,7 +223,7 @@ export function PeriodControlsSidebar({
               onClick={() => onViewChange('calendario')}
               title={
                 !canOpenCalendar
-                  ? 'Cargá una fecha de inicio o agregá una fecha personalizada para ver el calendario'
+                  ? 'Cargá una fecha de inicio para ver el calendario'
                   : undefined
               }
               className={`inline-flex items-center justify-center gap-1.5 rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${

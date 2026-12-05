@@ -435,6 +435,15 @@ function formatIcsTime(time: string): string {
   return compact.length === 4 ? `${compact}00` : compact;
 }
 
+function addOneHourTime(time: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(time.trim());
+  if (!match) return time;
+  const totalMinutes = Math.min(23 * 60 + 59, Number(match[1]) * 60 + Number(match[2]) + 60);
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+  const mm = String(totalMinutes % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 /**
  * Generates an RFC 5545 .ics calendar file for the user's selected courses.
  * Supports both timed events (with startTime/endTime in America/Montevideo)
@@ -495,9 +504,13 @@ export function generateIcsContent(
 
       lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${nowStamp}`);
 
-      if (course.startTime && course.endTime) {
+      if (course.startTime) {
         const startCompact = formatIcsTime(course.startTime);
-        const endCompact = formatIcsTime(course.endTime);
+        const effectiveEnd =
+          course.endTime && course.endTime > course.startTime
+            ? course.endTime
+            : addOneHourTime(course.startTime);
+        const endCompact = formatIcsTime(effectiveEnd);
         lines.push(
           `DTSTART;TZID=America/Montevideo:${dateCompact}T${startCompact}`,
           `DTEND;TZID=America/Montevideo:${dateCompact}T${endCompact}`
@@ -540,6 +553,82 @@ export interface CustomEvaluation {
   evaluationType: string;
   isoDate: string; // YYYY-MM-DD
   colorIndex: number;
+  startTime?: string; // HH:MM
+  durationMinutes?: number;
+  endTime?: string; // HH:MM (legacy fallback)
+  room?: string;
+}
+
+export interface CourseDetailsOverride {
+  startTime?: string; // HH:MM
+  durationMinutes?: number;
+  room?: string;
+}
+
+export function getCourseOverrideKey(scheduleKey: ScheduleKey, courseId: string): string {
+  return `${scheduleKey}:${courseId}`;
+}
+
+export function computeEndTimeFromDuration(
+  startTime: string | undefined,
+  durationMinutes: number | undefined
+): string | undefined {
+  if (!startTime || !durationMinutes || durationMinutes <= 0) return undefined;
+  const match = /^(\d{2}):(\d{2})$/.exec(startTime.trim());
+  if (!match) return undefined;
+  const totalMinutes = Math.min(
+    23 * 60 + 59,
+    Number(match[1]) * 60 + Number(match[2]) + Math.round(durationMinutes)
+  );
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+  const mm = String(totalMinutes % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function computeDurationMinutesFromRange(
+  startTime: string | undefined,
+  endTime: string | undefined
+): number | undefined {
+  if (!startTime || !endTime) return undefined;
+  const s = /^(\d{2}):(\d{2})$/.exec(startTime.trim());
+  const e = /^(\d{2}):(\d{2})$/.exec(endTime.trim());
+  if (!s || !e) return undefined;
+  const diff = Number(e[1]) * 60 + Number(e[2]) - (Number(s[1]) * 60 + Number(s[2]));
+  return diff > 0 ? diff : undefined;
+}
+
+export function formatDurationHoursLabel(durationMinutes: number | undefined): string | null {
+  if (!durationMinutes || durationMinutes <= 0) return null;
+  const hours = durationMinutes / 60;
+  const formatted = Number.isInteger(hours)
+    ? String(hours)
+    : String(Number(hours.toFixed(2))).replace('.', ',');
+  return hours === 1 ? `${formatted} h` : `${formatted} hs`;
+}
+
+export function applyCourseOverridesToItems(
+  items: PerpetualCourseItem[],
+  scheduleKey: ScheduleKey,
+  overrides: Record<string, CourseDetailsOverride>
+): PerpetualCourseItem[] {
+  return items.map((item) => {
+    const ov = overrides[getCourseOverrideKey(scheduleKey, item.id)];
+    if (!ov) return item;
+    const startTime = ov.startTime ?? item.startTime;
+    const durationMinutes = ov.durationMinutes ?? item.durationMinutes;
+    const endTime =
+      ov.startTime !== undefined || ov.durationMinutes !== undefined
+        ? computeEndTimeFromDuration(startTime, durationMinutes)
+        : item.endTime;
+    const room = ov.room !== undefined ? ov.room : item.room;
+    return {
+      ...item,
+      startTime,
+      endTime,
+      durationMinutes,
+      room,
+    };
+  });
 }
 
 export interface SyncedCalendarItem extends PerpetualCourseItem {
@@ -596,7 +685,8 @@ export function computeMergedCalendars(
   schedules: Record<ScheduleKey, ScheduleMetadata>,
   startDateBySchedule: Partial<Record<ScheduleKey, string>>,
   activeScheduleKey: ScheduleKey,
-  customEvaluations: CustomEvaluation[] = []
+  customEvaluations: CustomEvaluation[] = [],
+  courseOverrides: Record<string, CourseDetailsOverride> = {}
 ): MergedCalendarResult {
   const dateToItems = new Map<string, SyncedCalendarItem[]>();
   const dateToDayBadges = new Map<string, SyncedDayBadge[]>();
@@ -614,7 +704,8 @@ export function computeMergedCalendars(
     if (!isValidStartYear(startIso)) continue;
 
     const schedule = schedules[key];
-    const computed = computeScheduleDates(schedule.items, startIso);
+    const itemsWithOverrides = applyCourseOverridesToItems(schedule.items, key, courseOverrides);
+    const computed = computeScheduleDates(itemsWithOverrides, startIso);
     if (!computed.firstExamIso || !computed.lastExamIso) continue;
 
     const shortLabel = SCHEDULE_SHORT_LABELS[key];
@@ -656,12 +747,20 @@ export function computeMergedCalendars(
   for (const custom of customEvaluations) {
     if (!isValidStartYear(custom.isoDate)) continue;
     const bucket = dateToItems.get(custom.isoDate) ?? [];
+    const computedEndTime =
+      custom.durationMinutes !== undefined
+        ? computeEndTimeFromDuration(custom.startTime, custom.durationMinutes)
+        : custom.endTime || undefined;
     bucket.push({
       id: custom.id,
       name: custom.name,
       shortName: custom.name,
       perpetualDay: 0,
       colorIndex: custom.colorIndex,
+      startTime: custom.startTime || undefined,
+      endTime: computedEndTime,
+      durationMinutes: custom.durationMinutes,
+      room: custom.room || undefined,
       scheduleKey: 'custom',
       scheduleTitle: custom.evaluationType,
       scheduleShortLabel: custom.evaluationType,
@@ -778,7 +877,9 @@ export function generateMergedIcsContent(
       const summary = escapeIcsText(`${course.name} (${course.scheduleTitle})`);
       const location = escapeIcsText(
         course.room
-          ? `FING UdelaR - ${course.room}`
+          ? course.isCustom
+            ? course.room
+            : `FING UdelaR - ${course.room}`
           : 'Facultad de Ingeniería (FING - UdelaR)'
       );
       const description = escapeIcsText(
@@ -791,9 +892,13 @@ export function generateMergedIcsContent(
 
       lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${nowStamp}`);
 
-      if (course.startTime && course.endTime) {
+      if (course.startTime) {
         const startCompact = formatIcsTime(course.startTime);
-        const endCompact = formatIcsTime(course.endTime);
+        const effectiveEnd =
+          course.endTime && course.endTime > course.startTime
+            ? course.endTime
+            : addOneHourTime(course.startTime);
+        const endCompact = formatIcsTime(effectiveEnd);
         lines.push(
           `DTSTART;TZID=America/Montevideo:${dateCompact}T${startCompact}`,
           `DTEND;TZID=America/Montevideo:${dateCompact}T${endCompact}`

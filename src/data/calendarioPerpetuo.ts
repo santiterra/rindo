@@ -49,6 +49,7 @@ export interface PerpetualCourseItem {
   code?: string;
   startTime?: string;
   endTime?: string;
+  durationMinutes?: number;
   room?: string;
 }
 

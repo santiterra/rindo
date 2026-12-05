@@ -1,5 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Clock, MapPin, Plus, Search, Trash2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Clock,
+  MapPin,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import {
   COURSE_PALETTES,
@@ -7,8 +16,11 @@ import {
   type ScheduleKey,
 } from '../data/calendarioPerpetuo';
 import {
+  computeDurationMinutesFromRange,
+  formatDurationHoursLabel,
   formatLongDateEs,
   parseIsoDate,
+  type CourseDetailsOverride,
   type SyncedCalendarItem,
   type SyncedDayBadge,
 } from '../utils/uruguayCalendar';
@@ -22,8 +34,30 @@ interface DayPopoverProps {
   items: SyncedCalendarItem[];
   isItemSelected: (item: SyncedCalendarItem) => boolean;
   onToggleCourse: (courseId: string, scheduleKey: ScheduleKey) => void;
+  onUpdateCustomEvaluation: (
+    id: string,
+    updates: {
+      name: string;
+      evaluationType: string;
+      isoDate: string;
+      startTime?: string;
+      durationMinutes?: number;
+      room?: string;
+    }
+  ) => void;
+  onUpdateCourseDetails: (
+    scheduleKey: ScheduleKey,
+    courseId: string,
+    details: CourseDetailsOverride
+  ) => void;
   onRemoveCustomEvaluation: (id: string) => void;
   onClose: () => void;
+}
+
+function formatDurationHoursInput(minutes: number | undefined): string {
+  if (!minutes || minutes <= 0) return '';
+  const hours = minutes / 60;
+  return Number.isInteger(hours) ? String(hours) : String(Number(hours.toFixed(2)));
 }
 
 export function DayPopover({
@@ -35,21 +69,32 @@ export function DayPopover({
   items,
   isItemSelected,
   onToggleCourse,
+  onUpdateCustomEvaluation,
+  onUpdateCourseDetails,
   onRemoveCustomEvaluation,
   onClose,
 }: DayPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [filterQuery, setFilterQuery] = useState('');
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editType, setEditType] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editStartTime, setEditStartTime] = useState('');
+  const [editDurationHours, setEditDurationHours] = useState('');
+  const [editRoom, setEditRoom] = useState('');
+
   const [coords, setCoords] = useState<{ top: number; left: number; isMobile: boolean }>({
     top: 0,
     left: 0,
     isMobile: false,
   });
 
-  // Reset inline filter whenever switching to a different day
+  // Reset inline filter & editing state whenever switching to a different day
   useEffect(() => {
     setFilterQuery('');
+    setEditingKey(null);
   }, [isoDate]);
 
   // Focus the close button on mount for keyboard accessibility
@@ -108,15 +153,71 @@ export function DayPopover({
       window.removeEventListener('resize', computePosition);
       window.removeEventListener('scroll', handleWindowScroll);
     };
-  }, [anchorRect, items.length, onClose]);
+  }, [anchorRect, items.length, editingKey, onClose]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (editingKey) {
+          setEditingKey(null);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [editingKey, onClose]);
+
+  const startEditing = (course: SyncedCalendarItem) => {
+    const itemKey = `${course.scheduleKey}:${course.id}`;
+    const existingDuration =
+      course.durationMinutes ?? computeDurationMinutesFromRange(course.startTime, course.endTime);
+    setEditingKey(itemKey);
+    setEditName(course.name);
+    setEditType(course.evaluationType ?? course.scheduleTitle);
+    setEditDate(course.isoDate);
+    setEditStartTime(course.startTime ?? '');
+    setEditDurationHours(formatDurationHoursInput(existingDuration));
+    setEditRoom(course.room ?? '');
+  };
+
+  const parseDurationMinutes = (): number | undefined => {
+    const parsed = Number(editDurationHours.replace(',', '.'));
+    if (!editDurationHours.trim() || !Number.isFinite(parsed) || parsed <= 0) return undefined;
+    return Math.round(parsed * 60);
+  };
+
+  const canSaveCustomEdit =
+    editName.trim().length > 0 &&
+    editType.trim().length > 0 &&
+    editDate.trim().length > 0;
+
+  const handleSaveEdit = (e: FormEvent, course: SyncedCalendarItem) => {
+    e.preventDefault();
+    const durationMinutes = parseDurationMinutes();
+    const startTime = editStartTime.trim() || undefined;
+    const room = editRoom.trim() || undefined;
+
+    if (course.isCustom) {
+      if (!canSaveCustomEdit) return;
+      onUpdateCustomEvaluation(course.id, {
+        name: editName.trim(),
+        evaluationType: editType.trim(),
+        isoDate: editDate.trim(),
+        startTime,
+        durationMinutes,
+        room,
+      });
+    } else {
+      onUpdateCourseDetails(course.scheduleKey as ScheduleKey, course.id, {
+        startTime,
+        durationMinutes,
+        room,
+      });
+    }
+    setEditingKey(null);
+  };
 
   const parsed = parseIsoDate(isoDate);
   const isSunday = parsed?.getDay() === 0;
@@ -124,8 +225,8 @@ export function DayPopover({
   const hasOverlap = selectedOnDay.length >= 2;
   const showInlineFilter = items.length >= 6;
   const hasOfficialItems = items.some((item) => !item.isCustom);
-  const hasAnyTimeOrRoom = items.some(
-    (item) => Boolean(item.startTime || item.endTime || item.room)
+  const hasAnyTimeOrRoom = items.some((item) =>
+    Boolean(item.startTime || item.endTime || item.durationMinutes || item.room)
   );
 
   // Sort selected courses to the top and apply optional inline filter
@@ -145,9 +246,7 @@ export function DayPopover({
   const daySummaryText = useMemo(() => {
     if (dayBadges.length === 0) {
       if (items.length > 0) {
-        return `${items.length} ${
-          items.length === 1 ? 'fecha personalizada' : 'fechas personalizadas'
-        }`;
+        return `${items.length} ${items.length === 1 ? 'evaluación agregada' : 'evaluaciones agregadas'}`;
       }
       return null;
     }
@@ -158,6 +257,9 @@ export function DayPopover({
     }
     return dayBadges.map((b) => `${b.shortLabel} (Día ${b.perpetualDay})`).join(' · ');
   }, [dayBadges, isMultiPeriod, items.length]);
+
+  const editInputClass =
+    'h-8 w-full rounded-[8px] border border-black/[0.09] bg-white px-2.5 text-[12.5px] text-[#1D1D1F] placeholder:text-[#86868B] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/15 dark:border-white/[0.12] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/20';
 
   return (
     <div
@@ -281,19 +383,230 @@ export function DayPopover({
             displayedItems.map((course) => {
               const palette = COURSE_PALETTES[course.colorIndex % COURSE_PALETTES.length];
               const isSelected = isItemSelected(course);
+              const itemKey = `${course.scheduleKey}:${course.id}`;
+              const isEditingThis = editingKey === itemKey;
+              const durationLabel = formatDurationHoursLabel(course.durationMinutes);
               const timeLabel =
                 course.startTime && course.endTime
                   ? `${course.startTime} – ${course.endTime}`
-                  : course.startTime ?? null;
+                  : course.startTime
+                    ? course.startTime
+                    : durationLabel
+                      ? `Duración: ${durationLabel}`
+                      : null;
+
+              if (isEditingThis) {
+                const hasDetailsToClear = Boolean(
+                  !course.isCustom &&
+                    (course.startTime || course.endTime || course.durationMinutes || course.room)
+                );
+
+                return (
+                  <form
+                    key={itemKey}
+                    onSubmit={(e) => handleSaveEdit(e, course)}
+                    style={{
+                      backgroundColor: palette.bg,
+                      boxShadow: `inset 0 0 0 1.5px ${palette.accent}`,
+                    }}
+                    className="relative overflow-hidden rounded-[14px] py-3 pl-4 pr-3"
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: palette.accent }}
+                      className="absolute bottom-2.5 left-1.5 top-2.5 w-[3.5px] rounded-full"
+                    />
+
+                    <div className="space-y-2">
+                      {course.isCustom ? (
+                        <>
+                          <div>
+                            <label
+                              htmlFor={`edit-name-${itemKey}`}
+                              className="mb-0.5 block text-[11px] font-medium text-[#6E6E73] dark:text-[#AEAEB2]"
+                            >
+                              Materia
+                            </label>
+                            <input
+                              id={`edit-name-${itemKey}`}
+                              type="text"
+                              required
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              className={editInputClass}
+                            />
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`edit-type-${itemKey}`}
+                              className="mb-0.5 block text-[11px] font-medium text-[#6E6E73] dark:text-[#AEAEB2]"
+                            >
+                              Tipo de evaluación
+                            </label>
+                            <input
+                              id={`edit-type-${itemKey}`}
+                              type="text"
+                              required
+                              value={editType}
+                              onChange={(e) => setEditType(e.target.value)}
+                              className={editInputClass}
+                            />
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`edit-date-${itemKey}`}
+                              className="mb-0.5 block text-[11px] font-medium text-[#6E6E73] dark:text-[#AEAEB2]"
+                            >
+                              Fecha
+                            </label>
+                            <input
+                              id={`edit-date-${itemKey}`}
+                              type="date"
+                              required
+                              value={editDate}
+                              onChange={(e) => setEditDate(e.target.value)}
+                              className={`tabular-nums font-medium ${editInputClass}`}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="pb-0.5">
+                          <p
+                            style={{ color: palette.text }}
+                            className="text-[13.5px] font-semibold leading-snug"
+                          >
+                            {course.name}
+                          </p>
+                          {isMultiPeriod && (
+                            <p
+                              style={{ color: palette.subtext }}
+                              className="mt-0.5 text-[11px] font-medium opacity-85"
+                            >
+                              {course.scheduleShortLabel} · Día {course.perpetualDay}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label
+                            htmlFor={`edit-start-${itemKey}`}
+                            className="mb-0.5 block text-[11px] font-medium text-[#6E6E73] dark:text-[#AEAEB2]"
+                          >
+                            Hora inicio
+                          </label>
+                          <input
+                            id={`edit-start-${itemKey}`}
+                            type="time"
+                            value={editStartTime}
+                            onChange={(e) => setEditStartTime(e.target.value)}
+                            className={`tabular-nums px-2 ${editInputClass}`}
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`edit-duration-${itemKey}`}
+                            className="mb-0.5 block text-[11px] font-medium text-[#6E6E73] dark:text-[#AEAEB2]"
+                          >
+                            Duración
+                          </label>
+                          <div className="relative">
+                            <input
+                              id={`edit-duration-${itemKey}`}
+                              type="number"
+                              min="0.5"
+                              max="12"
+                              step="0.5"
+                              value={editDurationHours}
+                              onChange={(e) => setEditDurationHours(e.target.value)}
+                              className={`tabular-nums pr-7 ${editInputClass}`}
+                            />
+                            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#86868B] dark:text-[#8E8E93]">
+                              hs
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`edit-room-${itemKey}`}
+                          className="mb-0.5 block text-[11px] font-medium text-[#6E6E73] dark:text-[#AEAEB2]"
+                        >
+                          Salón
+                        </label>
+                        <input
+                          id={`edit-room-${itemKey}`}
+                          type="text"
+                          value={editRoom}
+                          onChange={(e) => setEditRoom(e.target.value)}
+                          placeholder="Ej: Aulario Salón B01"
+                          className={editInputClass}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        {course.isCustom ? (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveCustomEvaluation(course.id)}
+                            className="cursor-pointer inline-flex items-center gap-1 rounded-[8px] px-2 py-1.5 text-[11.5px] font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Eliminar
+                          </button>
+                        ) : hasDetailsToClear ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onUpdateCourseDetails(course.scheduleKey as ScheduleKey, course.id, {});
+                              setEditingKey(null);
+                            }}
+                            className="cursor-pointer rounded-[8px] px-2 py-1.5 text-[11.5px] font-medium text-[#6E6E73] transition-colors hover:bg-black/[0.06] hover:text-[#1D1D1F] dark:text-[#AEAEB2] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+                          >
+                            Limpiar datos
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingKey(null)}
+                            className="cursor-pointer rounded-[8px] px-2.5 py-1.5 text-[12px] font-medium text-[#6E6E73] transition-colors hover:bg-black/[0.06] hover:text-[#1D1D1F] dark:text-[#AEAEB2] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={course.isCustom && !canSaveCustomEdit}
+                            className={`rounded-[8px] px-3 py-1.5 text-[12px] font-semibold transition-all ${
+                              !course.isCustom || canSaveCustomEdit
+                                ? 'cursor-pointer bg-[#0071E3] text-white shadow-[0_1px_5px_rgba(0,113,227,0.3)] hover:bg-[#0066CC] dark:bg-[#0A84FF] dark:hover:bg-[#0071E3]'
+                                : 'cursor-not-allowed bg-black/[0.06] text-[#86868B] dark:bg-white/[0.08] dark:text-[#636366]'
+                            }`}
+                          >
+                            Guardar
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </form>
+                );
+              }
 
               return (
                 <div
-                  key={`${course.scheduleKey}-${course.id}`}
+                  key={itemKey}
                   style={{
                     backgroundColor: palette.bg,
                     boxShadow: isSelected ? `inset 0 0 0 1.5px ${palette.accent}` : undefined,
                   }}
-                  className="relative overflow-hidden rounded-[14px] py-2.5 pl-4 pr-3 transition-all duration-150"
+                  className="group relative overflow-hidden rounded-[14px] py-2.5 pl-4 pr-3 transition-all duration-150"
                 >
                   {/* Vertical left accent bar */}
                   <span
@@ -303,7 +616,12 @@ export function DayPopover({
                   />
 
                   <div className="flex items-center justify-between gap-2.5">
-                    <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditing(course)}
+                      title="Hacé clic para editar"
+                      className="cursor-pointer min-w-0 flex-1 text-left"
+                    >
                       <p
                         style={{ color: palette.text }}
                         className="text-[13.5px] font-semibold leading-snug"
@@ -346,7 +664,7 @@ export function DayPopover({
                           )}
                         </div>
                       )}
-                    </div>
+                    </button>
 
                     {course.isCustom ? (
                       <button

@@ -1,6 +1,10 @@
 import { AlertTriangle, CalendarDays, Check, Plus } from 'lucide-react';
 import { COURSE_PALETTES, type PerpetualCourseItem } from '../data/calendarioPerpetuo';
-import { formatShortDateEs, type ResolvedDaySchedule } from '../utils/uruguayCalendar';
+import {
+  formatDurationHoursLabel,
+  formatShortDateEs,
+  type ResolvedDaySchedule,
+} from '../utils/uruguayCalendar';
 
 interface PerpetualListViewProps {
   days: ResolvedDaySchedule[];
@@ -11,10 +15,15 @@ interface PerpetualListViewProps {
 }
 
 function getCourseMetaText(course: PerpetualCourseItem): string | null {
+  const durationLabel = formatDurationHoursLabel(course.durationMinutes);
   const timeText =
     course.startTime && course.endTime
       ? `${course.startTime} – ${course.endTime}`
-      : course.startTime ?? null;
+      : course.startTime
+        ? course.startTime
+        : durationLabel
+          ? `Duración: ${durationLabel}`
+          : null;
 
   if (timeText && course.room) {
     return `${timeText} · ${course.room}`;

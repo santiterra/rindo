@@ -134,6 +134,12 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  @media (min-width: 1024px) {
+    html {
+      font-size: 95%;
+    }
+  }
+
   html.dark {
     background-color: #0d0d0f;
     color: #f5f5f7;
@@ -174,15 +180,29 @@
   background: rgba(255, 255, 255, 0.28);
 }
 
-/* Clean native date input styling */
-input[type="date"]::-webkit-calendar-picker-indicator {
+/* Clean native date & time input styling */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.55;
   transition: opacity 150ms ease;
 }
 
-input[type="date"]::-webkit-calendar-picker-indicator:hover {
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
   opacity: 0.9;
+}
+
+/* Hide spinner arrows on number inputs */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -15,6 +15,8 @@ import {
   type PerpetualCourseItem,
 } from '../data/calendarioPerpetuo';
 import {
+  computeEndTimeFromDuration,
+  formatDurationHoursLabel,
   formatShortDateEs,
   type CustomEvaluation,
   type OverlapConflict,
@@ -34,6 +36,9 @@ interface MyCoursesSidebarProps {
     name: string;
     evaluationType: string;
     isoDate: string;
+    startTime?: string;
+    durationMinutes?: number;
+    room?: string;
   }) => void;
   onRemoveCustomEvaluation: (id: string) => void;
   onJumpToDate: (isoDate: string) => void;
@@ -60,6 +65,10 @@ function formatEntryDateMeta(
   if (course.startTime) {
     return `${baseDate} · ${course.startTime}`;
   }
+  const durationLabel = formatDurationHoursLabel(course.durationMinutes);
+  if (durationLabel) {
+    return `${baseDate} · ${durationLabel}`;
+  }
   return baseDate;
 }
 
@@ -83,6 +92,9 @@ export function MyCoursesSidebar({
   const [customName, setCustomName] = useState('');
   const [customType, setCustomType] = useState('');
   const [customDate, setCustomDate] = useState('');
+  const [customStartTime, setCustomStartTime] = useState('');
+  const [customDurationHours, setCustomDurationHours] = useState('');
+  const [customRoom, setCustomRoom] = useState('');
 
   const overlapDaysSet = useMemo(
     () => new Set(conflicts.filter((c) => c.perpetualDay > 0).map((c) => c.perpetualDay)),
@@ -136,21 +148,32 @@ export function MyCoursesSidebar({
   const handleCustomSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmitCustom) return;
+    const parsedHours = Number(customDurationHours.replace(',', '.'));
+    const durationMinutes =
+      customDurationHours.trim() && Number.isFinite(parsedHours) && parsedHours > 0
+        ? Math.round(parsedHours * 60)
+        : undefined;
     onAddCustomEvaluation({
       name: customName.trim(),
       evaluationType: customType.trim(),
       isoDate: customDate.trim(),
+      startTime: customStartTime.trim() || undefined,
+      durationMinutes,
+      room: customRoom.trim() || undefined,
     });
     setCustomName('');
     setCustomType('');
     setCustomDate('');
+    setCustomStartTime('');
+    setCustomDurationHours('');
+    setCustomRoom('');
     setIsAddingCustom(false);
   };
 
   return (
     <aside
       aria-label="Panel de Mis materias"
-      className="flex flex-col overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-108px)]"
+      className="flex flex-col overflow-hidden rounded-[20px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)]"
     >
       {/* Header */}
       <div className="border-b border-black/[0.05] px-5 pb-4 pt-5 dark:border-white/[0.07]">
@@ -352,6 +375,14 @@ export function MyCoursesSidebar({
                         >
                           {formatEntryDateMeta(perpetualDay, isoDate, course, true)}
                         </p>
+                        {course.room && (
+                          <p
+                            style={{ color: palette.subtext }}
+                            className="mt-0.5 truncate text-[11px] opacity-85"
+                          >
+                            {course.room}
+                          </p>
+                        )}
                         {isOverlapping && (
                           <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">
                             <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -415,7 +446,27 @@ export function MyCoursesSidebar({
                           className="tabular-nums mt-0.5 truncate text-[11.5px]"
                         >
                           {formatShortDateEs(ev.isoDate)} · {ev.evaluationType}
+                          {ev.startTime
+                            ? (() => {
+                                const end =
+                                  ev.durationMinutes !== undefined
+                                    ? computeEndTimeFromDuration(ev.startTime, ev.durationMinutes)
+                                    : ev.endTime;
+                                return ` · ${end ? `${ev.startTime}–${end}` : ev.startTime}`;
+                              })()
+                            : (() => {
+                                const dur = formatDurationHoursLabel(ev.durationMinutes);
+                                return dur ? ` · ${dur}` : '';
+                              })()}
                         </p>
+                        {ev.room && (
+                          <p
+                            style={{ color: palette.subtext }}
+                            className="mt-0.5 truncate text-[11px] opacity-85"
+                          >
+                            {ev.room}
+                          </p>
+                        )}
                         {isOverlapping && (
                           <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">
                             <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -505,6 +556,64 @@ export function MyCoursesSidebar({
                     value={customDate}
                     onChange={(e) => setCustomDate(e.target.value)}
                     className="tabular-nums h-8.5 w-full rounded-[8px] border border-black/[0.09] bg-[#F5F5F7]/70 px-2.5 text-[12.5px] font-medium text-[#1D1D1F] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/20"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      htmlFor="custom-eval-start-time"
+                      className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]"
+                    >
+                      Hora inicio
+                    </label>
+                    <input
+                      id="custom-eval-start-time"
+                      type="time"
+                      value={customStartTime}
+                      onChange={(e) => setCustomStartTime(e.target.value)}
+                      className="tabular-nums h-8.5 w-full rounded-[8px] border border-black/[0.09] bg-[#F5F5F7]/70 px-2 text-[12px] font-medium text-[#1D1D1F] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:focus:border-[#0A84FF] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/20"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="custom-eval-duration"
+                      className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]"
+                    >
+                      Duración
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="custom-eval-duration"
+                        type="number"
+                        min="0.5"
+                        max="12"
+                        step="0.5"
+                        value={customDurationHours}
+                        onChange={(e) => setCustomDurationHours(e.target.value)}
+                        className="tabular-nums h-8.5 w-full rounded-[8px] border border-black/[0.09] bg-[#F5F5F7]/70 pl-2.5 pr-7 text-[12.5px] text-[#1D1D1F] placeholder:text-[#86868B] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/20"
+                      />
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#86868B] dark:text-[#8E8E93]">
+                        hs
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="custom-eval-room"
+                    className="mb-1 block text-[11px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]"
+                  >
+                    Salón
+                  </label>
+                  <input
+                    id="custom-eval-room"
+                    type="text"
+                    value={customRoom}
+                    onChange={(e) => setCustomRoom(e.target.value)}
+                    placeholder="Ej: Aulario Salón B01"
+                    className="h-8.5 w-full rounded-[8px] border border-black/[0.09] bg-[#F5F5F7]/70 px-2.5 text-[12.5px] text-[#1D1D1F] placeholder:text-[#86868B] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/20"
                   />
                 </div>
 
