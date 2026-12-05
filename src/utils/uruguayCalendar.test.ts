@@ -446,4 +446,54 @@ describe('multi-period calendar synchronization & selection groups', () => {
     expect(ics).toContain('Geometría y Álgebra Lineal 2 (2do Semestre · 2do Parcial)');
     expect(ics).toContain('DTSTART;VALUE=DATE:20261029');
   });
+
+  it('merges custom evaluations onto the calendar, detects overlaps, and exports them to .ics', () => {
+    const merged = computeMergedCalendars(
+      SCHEDULES,
+      { 'parciales-s2-p2': '2026-10-29' },
+      'parciales-s2-p2',
+      [
+        {
+          id: 'custom-1',
+          name: 'Taller de Programación',
+          evaluationType: 'Defensa',
+          isoDate: '2026-10-29',
+          colorIndex: 2,
+        },
+        {
+          id: 'custom-2',
+          name: 'Proyecto de Grado',
+          evaluationType: 'Prueba final',
+          isoDate: '2026-11-15',
+          colorIndex: 3,
+        },
+      ]
+    );
+
+    const oct29Items = merged.dateToItems.get('2026-10-29') ?? [];
+    expect(oct29Items.some((item) => item.isCustom && item.name === 'Taller de Programación')).toBe(
+      true
+    );
+
+    const nov15Items = merged.dateToItems.get('2026-11-15') ?? [];
+    expect(nov15Items).toHaveLength(1);
+    expect(nov15Items[0].evaluationType).toBe('Prueba final');
+
+    const isSelected = (item: { isCustom?: boolean; scheduleKey: string; id: string }) =>
+      Boolean(item.isCustom) || (item.scheduleKey === 'parciales-s2-p2' && item.id === 'gal2');
+
+    // Overlap between GAL 2 (Día 1 -> 2026-10-29) and custom Defensa on 2026-10-29
+    const overlaps = findMergedOverlaps(merged.dateToItems, isSelected);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0].isoDate).toBe('2026-10-29');
+    expect(overlaps[0].perpetualDay).toBe(1);
+    expect(overlaps[0].courses.map((c) => c.id)).toContain('custom-1');
+    expect(overlaps[0].courses.map((c) => c.id)).toContain('gal2');
+
+    const ics = generateMergedIcsContent('Rindo - Test', merged.dateToItems, isSelected);
+    expect(ics).toContain('SUMMARY:Taller de Programación (Defensa)');
+    expect(ics).toContain('DESCRIPTION:Defensa · Fecha personalizada');
+    expect(ics).toContain('SUMMARY:Proyecto de Grado (Prueba final)');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261115');
+  });
 });

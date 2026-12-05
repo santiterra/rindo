@@ -534,11 +534,21 @@ export function downloadIcsFile(filename: string, content: string): void {
   URL.revokeObjectURL(url);
 }
 
+export interface CustomEvaluation {
+  id: string;
+  name: string;
+  evaluationType: string;
+  isoDate: string; // YYYY-MM-DD
+  colorIndex: number;
+}
+
 export interface SyncedCalendarItem extends PerpetualCourseItem {
-  scheduleKey: ScheduleKey;
+  scheduleKey: ScheduleKey | 'custom';
   scheduleTitle: string;
   scheduleShortLabel: string;
   isoDate: string;
+  isCustom?: boolean;
+  evaluationType?: string;
 }
 
 export interface SyncedDayBadge {
@@ -585,7 +595,8 @@ function isValidStartYear(iso: string | undefined): iso is string {
 export function computeMergedCalendars(
   schedules: Record<ScheduleKey, ScheduleMetadata>,
   startDateBySchedule: Partial<Record<ScheduleKey, string>>,
-  activeScheduleKey: ScheduleKey
+  activeScheduleKey: ScheduleKey,
+  customEvaluations: CustomEvaluation[] = []
 ): MergedCalendarResult {
   const dateToItems = new Map<string, SyncedCalendarItem[]>();
   const dateToDayBadges = new Map<string, SyncedDayBadge[]>();
@@ -641,6 +652,26 @@ export function computeMergedCalendars(
     }
   }
 
+  // Merge user-defined custom evaluations onto their exact calendar dates
+  for (const custom of customEvaluations) {
+    if (!isValidStartYear(custom.isoDate)) continue;
+    const bucket = dateToItems.get(custom.isoDate) ?? [];
+    bucket.push({
+      id: custom.id,
+      name: custom.name,
+      shortName: custom.name,
+      perpetualDay: 0,
+      colorIndex: custom.colorIndex,
+      scheduleKey: 'custom',
+      scheduleTitle: custom.evaluationType,
+      scheduleShortLabel: custom.evaluationType,
+      isoDate: custom.isoDate,
+      isCustom: true,
+      evaluationType: custom.evaluationType,
+    });
+    dateToItems.set(custom.isoDate, bucket);
+  }
+
   activePeriods.sort((a, b) => a.firstExamIso.localeCompare(b.firstExamIso));
 
   return {
@@ -686,8 +717,10 @@ export function findMergedOverlaps(
     const dayItems = dateToItems.get(isoDate) ?? [];
     const selectedOnDay = dayItems.filter(isSelected);
     if (selectedOnDay.length >= 2) {
+      const primaryPerpetualDay =
+        selectedOnDay.find((item) => item.perpetualDay > 0)?.perpetualDay ?? 0;
       conflicts.push({
-        perpetualDay: selectedOnDay[0].perpetualDay,
+        perpetualDay: primaryPerpetualDay,
         isoDate,
         courses: selectedOnDay,
       });
@@ -749,9 +782,11 @@ export function generateMergedIcsContent(
           : 'Facultad de Ingeniería (FING - UdelaR)'
       );
       const description = escapeIcsText(
-        course.code
-          ? `${course.scheduleTitle} · Día ${course.perpetualDay} del calendario perpetuo · Código ${course.code}`
-          : `${course.scheduleTitle} · Día ${course.perpetualDay} del calendario perpetuo`
+        course.isCustom
+          ? `${course.evaluationType ?? course.scheduleTitle} · Fecha personalizada`
+          : course.code
+            ? `${course.scheduleTitle} · Día ${course.perpetualDay} del calendario perpetuo · Código ${course.code}`
+            : `${course.scheduleTitle} · Día ${course.perpetualDay} del calendario perpetuo`
       );
 
       lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${nowStamp}`);

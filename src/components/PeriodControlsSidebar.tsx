@@ -14,6 +14,7 @@ interface PeriodControlsSidebarProps {
   examPeriod: ExamPeriod;
   startDate: string;
   hasStartDate: boolean;
+  canOpenCalendar: boolean;
   firstExamIso: string | null;
   lastExamIso: string | null;
   effectiveView: 'calendario' | 'perpetuo';
@@ -37,6 +38,7 @@ export function PeriodControlsSidebar({
   examPeriod,
   startDate,
   hasStartDate,
+  canOpenCalendar,
   firstExamIso,
   lastExamIso,
   effectiveView,
@@ -49,17 +51,17 @@ export function PeriodControlsSidebar({
   return (
     <aside
       aria-label="Configuración del período y fechas"
-      className="flex flex-col overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] lg:sticky lg:top-[84px]"
+      className="flex flex-col overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)] lg:sticky lg:top-[84px]"
     >
       {/* Header */}
-      <div className="border-b border-black/[0.05] px-5 pb-4 pt-5">
+      <div className="border-b border-black/[0.05] px-5 pb-4 pt-5 dark:border-white/[0.07]">
         <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-[#0071E3]" strokeWidth={2.2} />
-          <h2 className="font-[var(--font-display)] text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">
+          <CalendarDays className="h-4 w-4 text-[#0071E3] dark:text-[#0A84FF]" strokeWidth={2.2} />
+          <h2 className="font-[var(--font-display)] text-[16px] font-semibold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
             Período y fecha
           </h2>
         </div>
-        <p className="mt-0.5 text-[12px] text-[#6E6E73]">
+        <p className="mt-0.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1A6]">
           {mode === 'parciales' ? 'Calendario de parciales' : 'Calendario de exámenes'}
         </p>
       </div>
@@ -69,13 +71,13 @@ export function PeriodControlsSidebar({
         {mode === 'parciales' ? (
           <>
             <div>
-              <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B]">
+              <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]">
                 Semestre
               </p>
               <div
                 role="group"
                 aria-label="Semestre"
-                className="grid grid-cols-2 gap-1 rounded-[11px] bg-black/[0.045] p-1"
+                className="grid grid-cols-2 gap-1 rounded-[11px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
               >
                 <button
                   type="button"
@@ -83,8 +85,8 @@ export function PeriodControlsSidebar({
                   aria-pressed={semester === 1}
                   className={`cursor-pointer rounded-[8px] px-2 py-2 text-[12.5px] font-semibold transition-all duration-150 whitespace-nowrap ${
                     semester === 1
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:text-[#1D1D1F]'
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]'
+                      : 'text-[#515154] hover:text-[#1D1D1F] dark:text-[#AEAEB2] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   1er Sem.
@@ -95,8 +97,8 @@ export function PeriodControlsSidebar({
                   aria-pressed={semester === 2}
                   className={`cursor-pointer rounded-[8px] px-2 py-2 text-[12.5px] font-semibold transition-all duration-150 whitespace-nowrap ${
                     semester === 2
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:text-[#1D1D1F]'
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]'
+                      : 'text-[#515154] hover:text-[#1D1D1F] dark:text-[#AEAEB2] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   2do Sem.
@@ -105,13 +107,13 @@ export function PeriodControlsSidebar({
             </div>
 
             <div>
-              <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B]">
+              <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]">
                 Instancia
               </p>
               <div
                 role="group"
                 aria-label="Instancia de parcial"
-                className="grid grid-cols-2 gap-1 rounded-[11px] bg-black/[0.045] p-1"
+                className="grid grid-cols-2 gap-1 rounded-[11px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
               >
                 <button
                   type="button"
@@ -119,8 +121,8 @@ export function PeriodControlsSidebar({
                   aria-pressed={partial === 1}
                   className={`cursor-pointer rounded-[8px] px-2 py-2 text-[12.5px] font-semibold transition-all duration-150 whitespace-nowrap ${
                     partial === 1
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:text-[#1D1D1F]'
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]'
+                      : 'text-[#515154] hover:text-[#1D1D1F] dark:text-[#AEAEB2] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   1er Parcial
@@ -131,8 +133,8 @@ export function PeriodControlsSidebar({
                   aria-pressed={partial === 2}
                   className={`cursor-pointer rounded-[8px] px-2 py-2 text-[12.5px] font-semibold transition-all duration-150 whitespace-nowrap ${
                     partial === 2
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:text-[#1D1D1F]'
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]'
+                      : 'text-[#515154] hover:text-[#1D1D1F] dark:text-[#AEAEB2] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   2do Parcial
@@ -142,13 +144,13 @@ export function PeriodControlsSidebar({
           </>
         ) : (
           <div>
-            <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B]">
+            <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]">
               Período de exámenes
             </p>
             <div
               role="group"
               aria-label="Período de exámenes"
-              className="flex flex-col gap-1 rounded-[11px] bg-black/[0.045] p-1"
+              className="flex flex-col gap-1 rounded-[11px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
             >
               {EXAM_PERIODS.map(([key, label]) => (
                 <button
@@ -158,8 +160,8 @@ export function PeriodControlsSidebar({
                   aria-pressed={examPeriod === key}
                   className={`cursor-pointer rounded-[8px] px-3 py-2 text-left text-[13px] font-semibold transition-all duration-150 ${
                     examPeriod === key
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:text-[#1D1D1F]'
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]'
+                      : 'text-[#515154] hover:text-[#1D1D1F] dark:text-[#AEAEB2] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   {label}
@@ -170,10 +172,10 @@ export function PeriodControlsSidebar({
         )}
 
         {/* Start Date */}
-        <div className="border-t border-black/[0.05] pt-4">
+        <div className="border-t border-black/[0.05] pt-4 dark:border-white/[0.07]">
           <label
             htmlFor="sidebar-start-date-input"
-            className="mb-2 block text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B]"
+            className="mb-2 block text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]"
           >
             Inicio del período
           </label>
@@ -184,7 +186,7 @@ export function PeriodControlsSidebar({
               value={startDate}
               onChange={(e) => onStartDateChange(e.target.value)}
               aria-label="Fecha de inicio del período"
-              className="tabular-nums h-9 min-w-0 flex-1 rounded-[10px] border border-black/[0.09] bg-[#F5F5F7]/70 px-2.5 text-[13px] font-medium text-[#1D1D1F] transition-all duration-150 hover:border-black/[0.16] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15"
+              className="tabular-nums h-9 min-w-0 flex-1 rounded-[10px] border border-black/[0.09] bg-[#F5F5F7]/70 px-2.5 text-[13px] font-medium text-[#1D1D1F] transition-all duration-150 hover:border-black/[0.16] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 dark:border-white/[0.1] dark:bg-[#2C2C2E]/70 dark:text-[#F5F5F7] dark:hover:border-white/[0.2] dark:focus:border-[#0A84FF] dark:focus:bg-[#2C2C2E] dark:focus:ring-[#0A84FF]/20"
             />
             {startDate && (
               <button
@@ -192,13 +194,13 @@ export function PeriodControlsSidebar({
                 onClick={() => onStartDateChange('')}
                 title="Quitar fecha y volver al calendario perpetuo"
                 aria-label="Quitar fecha de inicio"
-                className="cursor-pointer flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white text-[#6E6E73] transition-colors hover:border-black/[0.16] hover:bg-black/[0.03] hover:text-[#1D1D1F]"
+                className="cursor-pointer flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white text-[#6E6E73] transition-colors hover:border-black/[0.16] hover:bg-black/[0.03] hover:text-[#1D1D1F] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#A1A1A6] dark:hover:border-white/[0.2] dark:hover:bg-white/[0.1] dark:hover:text-[#F5F5F7]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
-          <p className="tabular-nums mt-2 text-[11.5px] leading-snug text-[#86868B]">
+          <p className="tabular-nums mt-2 text-[11.5px] leading-snug text-[#86868B] dark:text-[#8E8E93]">
             {hasStartDate && firstExamIso && lastExamIso
               ? `Rango: ${formatCompactDateEs(firstExamIso)} – ${formatCompactDateEs(lastExamIso)}`
               : 'Elegí el día de inicio para proyectar fechas reales.'}
@@ -206,26 +208,30 @@ export function PeriodControlsSidebar({
         </div>
 
         {/* View Switcher: Calendario / Perpetuo */}
-        <div className="border-t border-black/[0.05] pt-4">
-          <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B]">
+        <div className="border-t border-black/[0.05] pt-4 dark:border-white/[0.07]">
+          <p className="mb-2 text-[11.5px] font-medium uppercase tracking-[0.04em] text-[#86868B] dark:text-[#8E8E93]">
             Vista
           </p>
           <div
             role="group"
             aria-label="Modo de visualización"
-            className="grid grid-cols-2 gap-1 rounded-[10px] bg-black/[0.045] p-1"
+            className="grid grid-cols-2 gap-1 rounded-[10px] bg-black/[0.045] p-1 dark:bg-white/[0.06]"
           >
             <button
               type="button"
-              disabled={!hasStartDate}
+              disabled={!canOpenCalendar}
               onClick={() => onViewChange('calendario')}
-              title={!hasStartDate ? 'Cargá una fecha de inicio para ver el calendario' : undefined}
+              title={
+                !canOpenCalendar
+                  ? 'Cargá una fecha de inicio o agregá una fecha personalizada para ver el calendario'
+                  : undefined
+              }
               className={`inline-flex items-center justify-center gap-1.5 rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                !hasStartDate
-                  ? 'cursor-not-allowed text-[#AEAEB2]'
+                !canOpenCalendar
+                  ? 'cursor-not-allowed text-[#AEAEB2] dark:text-[#636366]'
                   : effectiveView === 'calendario'
-                    ? 'cursor-pointer bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                    : 'cursor-pointer text-[#6E6E73] hover:text-[#1D1D1F]'
+                    ? 'cursor-pointer bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
+                    : 'cursor-pointer text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
               }`}
             >
               <Calendar className="h-3.5 w-3.5" />
@@ -236,8 +242,8 @@ export function PeriodControlsSidebar({
               onClick={() => onViewChange('perpetuo')}
               className={`cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-[7.5px] py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
                 effectiveView === 'perpetuo'
-                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                  : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:shadow-[0_1px_3px_rgba(0,0,0,0.4)]'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
               }`}
             >
               <List className="h-3.5 w-3.5" />

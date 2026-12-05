@@ -57,14 +57,14 @@ export function PerpetualListView({
     .filter((day) => day.visibleItems.length > 0);
 
   return (
-    <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)]">
+    <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
       {/* Minimal header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-3.5 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-3.5 dark:border-white/[0.07] dark:bg-[#161618] sm:px-6">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#0071E3]/[0.09] text-[#0071E3]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#0071E3]/[0.09] text-[#0071E3] dark:bg-[#0A84FF]/15 dark:text-[#409CFF]">
             <CalendarDays className="h-4 w-4" />
           </div>
-          <p className="text-[14px] font-medium text-[#1D1D1F]">
+          <p className="text-[14px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
             Calendario perpetuo
           </p>
         </div>
@@ -72,45 +72,47 @@ export function PerpetualListView({
 
       {visibleDays.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-          <p className="text-[15px] font-medium text-[#1D1D1F]">
+          <p className="text-[15px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
             No tenés materias seleccionadas en este período
           </p>
-          <p className="mt-1 max-w-sm text-[13px] text-[#6E6E73]">
+          <p className="mt-1 max-w-sm text-[13px] text-[#6E6E73] dark:text-[#A1A1A6]">
             Mostrá todas las materias o elegí algunas desde el buscador lateral para armar tu cronograma.
           </p>
           <button
             type="button"
             onClick={onShowAllCourses}
-            className="cursor-pointer mt-4 rounded-[10px] bg-[#1D1D1F] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-black/80"
+            className="cursor-pointer mt-4 rounded-[10px] bg-[#1D1D1F] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-black/80 dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white/90"
           >
             Ver todas las materias
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-black/[0.05]">
+        <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
           {visibleDays.map((day) => (
             <div
               key={day.perpetualDay}
               className={`grid grid-cols-1 gap-3 px-5 py-4 transition-colors sm:grid-cols-[120px_1fr] sm:items-start sm:gap-5 sm:px-6 ${
-                day.hasOverlap ? 'bg-amber-50/40' : 'hover:bg-black/[0.012]'
+                day.hasOverlap
+                  ? 'bg-amber-50/40 dark:bg-amber-500/[0.08]'
+                  : 'hover:bg-black/[0.012] dark:hover:bg-white/[0.02]'
               }`}
             >
               {/* Left day label column */}
               <div className="flex items-center justify-between sm:flex-col sm:items-start sm:pt-1.5">
                 <div className="flex items-baseline gap-2 sm:flex-col sm:gap-0.5">
-                  <span className="tabular-nums font-[var(--font-display)] text-[15px] font-semibold tracking-[-0.01em] text-[#1D1D1F]">
+                  <span className="tabular-nums font-[var(--font-display)] text-[15px] font-semibold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Día {day.perpetualDay}
                   </span>
                   {day.isoDate && (
-                    <span className="tabular-nums text-[12.5px] font-medium text-[#0071E3]">
+                    <span className="tabular-nums text-[12.5px] font-medium text-[#0071E3] dark:text-[#409CFF]">
                       {formatShortDateEs(day.isoDate)}
                     </span>
                   )}
                 </div>
 
                 {day.hasOverlap && (
-                  <span className="mt-0 inline-flex items-center gap-1 text-[11.5px] font-medium text-amber-700 sm:mt-1.5">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span className="mt-0 inline-flex items-center gap-1 text-[11.5px] font-medium text-amber-700 dark:text-amber-400 sm:mt-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                     Solapamiento
                   </span>
                 )}
@@ -130,7 +132,7 @@ export function PerpetualListView({
                         backgroundColor: palette.bg,
                         boxShadow: isSelected ? `inset 0 0 0 1.5px ${palette.accent}` : undefined,
                       }}
-                      className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-[13px] py-2.5 pl-4 pr-3 transition-all duration-150 hover:brightness-[0.98]"
+                      className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-[13px] py-2.5 pl-4 pr-3 transition-all duration-150 hover:brightness-[0.98] dark:hover:brightness-110"
                     >
                       {/* Vertical left accent bar */}
                       <span
@@ -168,13 +170,13 @@ export function PerpetualListView({
                         }
                         className={`cursor-pointer flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium transition-all duration-150 whitespace-nowrap ${
                           isSelected
-                            ? 'bg-white/95 text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] hover:bg-white'
-                            : 'bg-white/60 text-[#1D1D1F]/80 hover:bg-white hover:text-[#1D1D1F]'
+                            ? 'bg-white/95 text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)] hover:bg-white dark:bg-black/45 dark:text-[#F5F5F7] dark:hover:bg-black/60'
+                            : 'bg-white/60 text-[#1D1D1F]/80 hover:bg-white hover:text-[#1D1D1F] dark:bg-black/30 dark:text-[#F5F5F7]/85 dark:hover:bg-black/50 dark:hover:text-white'
                         }`}
                       >
                         {isSelected ? (
                           <>
-                            <Check className="h-3.5 w-3.5 text-[#0071E3]" strokeWidth={2.5} />
+                            <Check className="h-3.5 w-3.5 text-[#0071E3] dark:text-[#409CFF]" strokeWidth={2.5} />
                             <span className="hidden sm:inline">Elegida</span>
                           </>
                         ) : (

@@ -9,6 +9,7 @@ import { PeriodControlsSidebar } from './components/PeriodControlsSidebar';
 import { PerpetualListView } from './components/PerpetualListView';
 import { TopBar } from './components/TopBar';
 import {
+  COURSE_PALETTES,
   DEFAULT_SELECTED_COURSE_IDS,
   SCHEDULES,
   getScheduleKey,
@@ -29,11 +30,30 @@ import {
   getSelectionGroupKey,
   getUruguayHolidaysForYears,
   parseIsoDate,
+  type CustomEvaluation,
   type SelectionGroupKey,
   type SyncedCalendarItem,
 } from './utils/uruguayCalendar';
 
 const STORAGE_KEY = 'calendario-fing-v1';
+const THEME_STORAGE_KEY = 'rindo-theme';
+
+type ThemePreference = 'system' | 'light' | 'dark';
+
+function loadThemePreference(): ThemePreference {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'system';
+}
+
+function getSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
 
 const SELECTION_GROUP_KEYS: SelectionGroupKey[] = [
   'parciales-s1',
@@ -65,10 +85,39 @@ interface PersistedState {
   examPeriod: ExamPeriod;
   selectedByGroup: Record<SelectionGroupKey, string[]>;
   startDateBySchedule: Partial<Record<ScheduleKey, string>>;
+  customEvaluations: CustomEvaluation[];
 }
 
 interface LegacyPersistedState extends Partial<PersistedState> {
   selectedCourseIds?: unknown;
+}
+
+function sanitizeCustomEvaluations(raw: unknown): CustomEvaluation[] {
+  if (!Array.isArray(raw)) return [];
+  const valid: CustomEvaluation[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    if (
+      typeof rec.id === 'string' &&
+      typeof rec.name === 'string' &&
+      typeof rec.evaluationType === 'string' &&
+      typeof rec.isoDate === 'string' &&
+      isPlausibleStartDate(rec.isoDate)
+    ) {
+      valid.push({
+        id: rec.id,
+        name: rec.name.trim(),
+        evaluationType: rec.evaluationType.trim(),
+        isoDate: rec.isoDate,
+        colorIndex:
+          typeof rec.colorIndex === 'number' && Number.isFinite(rec.colorIndex)
+            ? Math.abs(Math.floor(rec.colorIndex)) % COURSE_PALETTES.length
+            : valid.length % COURSE_PALETTES.length,
+      });
+    }
+  }
+  return valid;
 }
 
 function loadInitialState(): PersistedState {
@@ -116,6 +165,7 @@ function loadInitialState(): PersistedState {
               : 'febrero',
         selectedByGroup: defaults,
         startDateBySchedule,
+        customEvaluations: sanitizeCustomEvaluations(parsed.customEvaluations),
       };
     }
   } catch {
@@ -129,11 +179,44 @@ function loadInitialState(): PersistedState {
     examPeriod: 'febrero',
     selectedByGroup: createDefaultSelectedByGroup(),
     startDateBySchedule: {},
+    customEvaluations: [],
   };
 }
 
 export default function App() {
   const initial = useMemo(() => loadInitialState(), []);
+
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
+    loadThemePreference()
+  );
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
+    getSystemPrefersDark()
+  );
+
+  const isDark =
+    themePreference === 'dark' || (themePreference === 'system' && systemPrefersDark);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return;
+    const handleChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
+
+  const handleToggleTheme = useCallback(() => {
+    const next: ThemePreference = isDark ? 'light' : 'dark';
+    setThemePreference(next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [isDark]);
 
   const [mode, setMode] = useState<EvaluationMode>(initial.mode);
   const [semester, setSemester] = useState<Semester>(initial.semester);
@@ -145,6 +228,9 @@ export default function App() {
   const [startDateBySchedule, setStartDateBySchedule] = useState<
     Partial<Record<ScheduleKey, string>>
   >(initial.startDateBySchedule);
+  const [customEvaluations, setCustomEvaluations] = useState<CustomEvaluation[]>(
+    initial.customEvaluations
+  );
 
   const scheduleKey = getScheduleKey(mode, semester, partial, examPeriod);
   const activeGroupKey = getSelectionGroupKey(scheduleKey);
@@ -165,13 +251,15 @@ export default function App() {
   const activeSelectedCourseIds = selectedSetsByGroup[activeGroupKey];
 
   const isItemSelected = useCallback(
-    (item: SyncedCalendarItem) =>
-      selectedSetsByGroup[getSelectionGroupKey(item.scheduleKey)].has(item.id),
+    (item: SyncedCalendarItem) => {
+      if (item.isCustom || item.scheduleKey === 'custom') return true;
+      return selectedSetsByGroup[getSelectionGroupKey(item.scheduleKey)].has(item.id);
+    },
     [selectedSetsByGroup]
   );
 
   const [viewPreference, setViewPreference] = useState<'calendario' | 'perpetuo'>(() =>
-    currentStartDate ? 'calendario' : 'perpetuo'
+    currentStartDate || initial.customEvaluations.length > 0 ? 'calendario' : 'perpetuo'
   );
   const [onlyMine, setOnlyMine] = useState(false);
 
@@ -182,6 +270,15 @@ export default function App() {
     if (currentStartDate) {
       const initialComputed = computeScheduleDates(currentSchedule.items, currentStartDate);
       const parsed = parseIsoDate(initialComputed.firstExamIso ?? currentStartDate);
+      if (parsed) {
+        return { year: parsed.getFullYear(), monthIndex: parsed.getMonth() };
+      }
+    }
+    if (initial.customEvaluations.length > 0) {
+      const earliest = [...initial.customEvaluations].sort((a, b) =>
+        a.isoDate.localeCompare(b.isoDate)
+      )[0];
+      const parsed = parseIsoDate(earliest.isoDate);
       if (parsed) {
         return { year: parsed.getFullYear(), monthIndex: parsed.getMonth() };
       }
@@ -208,12 +305,21 @@ export default function App() {
         examPeriod,
         selectedByGroup,
         startDateBySchedule,
+        customEvaluations,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [mode, semester, partial, examPeriod, selectedByGroup, startDateBySchedule]);
+  }, [
+    mode,
+    semester,
+    partial,
+    examPeriod,
+    selectedByGroup,
+    startDateBySchedule,
+    customEvaluations,
+  ]);
 
   const validStartDate = isPlausibleStartDate(currentStartDate) ? currentStartDate : null;
 
@@ -223,10 +329,11 @@ export default function App() {
     [currentSchedule.items, validStartDate]
   );
 
-  // Merge all periods that have a start date loaded so they appear synchronized on the monthly calendar
+  // Merge all periods that have a start date loaded + custom evaluations onto the monthly calendar
   const mergedCalendar = useMemo(
-    () => computeMergedCalendars(SCHEDULES, startDateBySchedule, scheduleKey),
-    [startDateBySchedule, scheduleKey]
+    () =>
+      computeMergedCalendars(SCHEDULES, startDateBySchedule, scheduleKey, customEvaluations),
+    [startDateBySchedule, scheduleKey, customEvaluations]
   );
   const isMultiPeriod = mergedCalendar.activePeriods.length > 1;
 
@@ -241,7 +348,7 @@ export default function App() {
     [calendarMonthState.year]
   );
 
-  // Detect overlaps among selected courses (for current period & across synced periods)
+  // Detect overlaps among selected courses (for current period & across synced periods + custom)
   const sidebarConflicts = useMemo(
     () => findSelectedOverlaps(computed.days, activeSelectedCourseIds),
     [computed.days, activeSelectedCourseIds]
@@ -253,12 +360,15 @@ export default function App() {
   );
 
   const hasStartDate = Boolean(validStartDate && computed.firstExamIso);
-  const effectiveView: 'calendario' | 'perpetuo' = hasStartDate
+  const canOpenCalendar = hasStartDate || customEvaluations.length > 0;
+  const effectiveView: 'calendario' | 'perpetuo' = canOpenCalendar
     ? viewPreference
     : 'perpetuo';
 
-  const bannerConflicts =
-    effectiveView === 'calendario' && isMultiPeriod ? mergedConflicts : sidebarConflicts;
+  const activeConflicts =
+    effectiveView === 'calendario' && (isMultiPeriod || customEvaluations.length > 0)
+      ? mergedConflicts
+      : sidebarConflicts;
 
   // Keep calendar month aligned whenever switching scheduleKey with a saved date
   useEffect(() => {
@@ -272,7 +382,7 @@ export default function App() {
         setCalendarMonthState({ year: d.getFullYear(), monthIndex: d.getMonth() });
       }
       setViewPreference('calendario');
-    } else {
+    } else if (customEvaluations.length === 0) {
       setViewPreference('perpetuo');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -366,7 +476,7 @@ export default function App() {
         });
         setViewPreference('calendario');
       }
-    } else {
+    } else if (customEvaluations.length === 0) {
       setViewPreference('perpetuo');
     }
   };
@@ -385,12 +495,45 @@ export default function App() {
     });
   };
 
+  const handleAddCustomEvaluation = (data: {
+    name: string;
+    evaluationType: string;
+    isoDate: string;
+  }) => {
+    if (!isPlausibleStartDate(data.isoDate)) return;
+    const nextColorIndex =
+      customEvaluations.length > 0
+        ? (customEvaluations[customEvaluations.length - 1].colorIndex + 1) %
+          COURSE_PALETTES.length
+        : 2; // lavender start so it stands out nicely
+    const newEval: CustomEvaluation = {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: data.name,
+      evaluationType: data.evaluationType,
+      isoDate: data.isoDate,
+      colorIndex: nextColorIndex,
+    };
+    setCustomEvaluations((prev) => [...prev, newEval]);
+
+    const parsed = parseIsoDate(data.isoDate);
+    if (parsed) {
+      setCalendarMonthState({ year: parsed.getFullYear(), monthIndex: parsed.getMonth() });
+      setViewPreference('calendario');
+      setHighlightedDate(data.isoDate);
+    }
+    showToast(`Se sumó "${data.name}" (${data.evaluationType}) al calendario`);
+  };
+
+  const handleRemoveCustomEvaluation = (id: string) => {
+    setCustomEvaluations((prev) => prev.filter((ev) => ev.id !== id));
+  };
+
   const handleClearSelected = () => {
     setSelectedByGroup((prev) => ({
       ...prev,
       [activeGroupKey]: [],
     }));
-    if (onlyMine) setOnlyMine(false);
+    if (onlyMine && customEvaluations.length === 0) setOnlyMine(false);
   };
 
   const handlePrevMonth = () => {
@@ -411,7 +554,12 @@ export default function App() {
 
   const handleJumpToStartMonth = () => {
     setPopoverState(null);
-    const targetIso = computed.firstExamIso ?? currentStartDate;
+    const targetIso =
+      computed.firstExamIso ??
+      currentStartDate ??
+      (customEvaluations.length > 0
+        ? [...customEvaluations].sort((a, b) => a.isoDate.localeCompare(b.isoDate))[0].isoDate
+        : '');
     const d = parseIsoDate(targetIso);
     if (d) {
       setCalendarMonthState({ year: d.getFullYear(), monthIndex: d.getMonth() });
@@ -429,15 +577,20 @@ export default function App() {
   };
 
   const handleExportIcs = () => {
-    if (!hasStartDate) return;
-    if (effectiveView === 'calendario' && isMultiPeriod) {
+    if (!canOpenCalendar) return;
+    if (isMultiPeriod || customEvaluations.length > 0) {
       const content = generateMergedIcsContent(
-        'Rindo - Calendario sincronizado',
+        isMultiPeriod ? 'Rindo - Calendario sincronizado' : `Rindo - ${currentSchedule.title}`,
         mergedCalendar.dateToItems,
         isItemSelected
       );
-      downloadIcsFile('rindo-calendario-sincronizado.ics', content);
-      showToast('Calendario sincronizado exportado en formato .ics');
+      downloadIcsFile(
+        isMultiPeriod
+          ? 'rindo-calendario-sincronizado.ics'
+          : `rindo-${scheduleKey.replace(/[^a-z0-9-]/gi, '-')}.ics`,
+        content
+      );
+      showToast('Calendario exportado en formato .ics');
       return;
     }
 
@@ -463,12 +616,17 @@ export default function App() {
     : undefined;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#1D1D1F]">
-      <TopBar mode={mode} onModeChange={setMode} />
+    <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#1D1D1F] transition-colors duration-200 dark:bg-[#0D0D0F] dark:text-[#F5F5F7]">
+      <TopBar
+        mode={mode}
+        onModeChange={setMode}
+        isDark={isDark}
+        onToggleTheme={handleToggleTheme}
+      />
 
       <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 py-6 sm:px-6 lg:px-7 lg:py-7">
         {/* Section Heading above the 3-column grid so all 3 columns align at the top */}
-        <h1 className="mb-5 font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] sm:text-[24px]">
+        <h1 className="mb-5 font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[24px]">
           {currentSchedule.title}
         </h1>
 
@@ -481,6 +639,7 @@ export default function App() {
             examPeriod={examPeriod}
             startDate={currentStartDate}
             hasStartDate={hasStartDate}
+            canOpenCalendar={canOpenCalendar}
             firstExamIso={computed.firstExamIso}
             lastExamIso={computed.lastExamIso}
             effectiveView={effectiveView}
@@ -496,10 +655,10 @@ export default function App() {
 
           <div className="min-w-0 space-y-4">
             <AnimatePresence initial={false}>
-              {bannerConflicts.length > 0 && (
+              {activeConflicts.length > 0 && (
                 <OverlapBanner
-                  conflicts={bannerConflicts}
-                  canJumpToDate={hasStartDate}
+                  conflicts={activeConflicts}
+                  canJumpToDate={canOpenCalendar}
                   onJumpToDate={handleJumpToDate}
                 />
               )}
@@ -557,11 +716,15 @@ export default function App() {
           <MyCoursesSidebar
             days={computed.days}
             selectedCourseIds={activeSelectedCourseIds}
-            conflicts={sidebarConflicts}
+            customEvaluations={customEvaluations}
+            conflicts={activeConflicts}
             onlyMine={onlyMine}
             hasStartDate={hasStartDate}
             onOnlyMineChange={setOnlyMine}
             onToggleCourse={handleToggleCourse}
+            onAddCustomEvaluation={handleAddCustomEvaluation}
+            onRemoveCustomEvaluation={handleRemoveCustomEvaluation}
+            onJumpToDate={handleJumpToDate}
             onClearSelected={handleClearSelected}
             onExportIcs={handleExportIcs}
           />
@@ -569,8 +732,8 @@ export default function App() {
       </main>
 
       {/* Clean production footer */}
-      <footer className="mt-auto border-t border-black/[0.05] bg-white/50">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12px] text-[#86868B] sm:px-6 lg:px-7">
+      <footer className="mt-auto border-t border-black/[0.05] bg-white/50 dark:border-white/[0.07] dark:bg-[#1C1C1E]/50">
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12px] text-[#86868B] dark:text-[#8E8E93] sm:px-6 lg:px-7">
           <span>
             Rindo · Facultad de Ingeniería (FING · UdelaR)
           </span>
@@ -592,6 +755,7 @@ export default function App() {
             items={popoverItems}
             isItemSelected={isItemSelected}
             onToggleCourse={handleToggleCourse}
+            onRemoveCustomEvaluation={handleRemoveCustomEvaluation}
             onClose={handleClosePopover}
           />
         )}
@@ -606,7 +770,7 @@ export default function App() {
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             role="status"
-            className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1D1D1F]/92 px-4 py-2.5 text-[13px] font-medium text-white shadow-[0_10px_30px_rgba(0,0,0,0.2)] backdrop-blur-md"
+            className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1D1D1F]/92 px-4 py-2.5 text-[13px] font-medium text-white shadow-[0_10px_30px_rgba(0,0,0,0.2)] backdrop-blur-md dark:border dark:border-white/[0.12] dark:bg-[#2C2C2E]/95"
           >
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
             <span>{toastMessage}</span>

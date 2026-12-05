@@ -68,15 +68,15 @@ export function MonthlyCalendarView({
   }, [merged.dateToItems, isItemSelected]);
 
   return (
-    <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)]">
+    <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] dark:border-white/[0.08] dark:bg-[#1C1C1E] dark:shadow-[0_2px_20px_rgba(0,0,0,0.35)]">
       {/* Calendar Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] px-5 py-4 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] px-5 py-4 dark:border-white/[0.07] sm:px-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.02em] text-[#1D1D1F]">
+          <h2 className="font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
             {formatMonthYearEs(year, monthIndex)}
           </h2>
           {computed.firstExamIso && computed.lastExamIso && (
-            <p className="tabular-nums text-[12.5px] text-[#6E6E73]">
+            <p className="tabular-nums text-[12.5px] text-[#6E6E73] dark:text-[#A1A1A6]">
               <span>
                 Período {formatCompactDateEs(computed.firstExamIso)} –{' '}
                 {formatCompactDateEs(computed.lastExamIso)}
@@ -84,7 +84,7 @@ export function MonthlyCalendarView({
               {computed.holidaysInRange.length > 0 && (
                 <>
                   <span aria-hidden="true"> · </span>
-                  <span className="text-[#9A5B13]">
+                  <span className="text-[#9A5B13] dark:text-amber-400">
                     {computed.holidaysInRange.length}{' '}
                     {computed.holidaysInRange.length === 1
                       ? 'feriado salteado'
@@ -102,14 +102,14 @@ export function MonthlyCalendarView({
             type="button"
             onClick={onPrevMonth}
             aria-label="Mes anterior"
-            className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04]"
+            className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={onJumpToStartMonth}
-            className="cursor-pointer h-8 rounded-[9px] border border-black/[0.07] bg-white px-3 text-[12.5px] font-medium text-[#1D1D1F] transition-colors hover:bg-black/[0.04] whitespace-nowrap"
+            className="cursor-pointer h-8 rounded-[9px] border border-black/[0.07] bg-white px-3 text-[12.5px] font-medium text-[#1D1D1F] transition-colors hover:bg-black/[0.04] whitespace-nowrap dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
           >
             Inicio
           </button>
@@ -117,7 +117,7 @@ export function MonthlyCalendarView({
             type="button"
             onClick={onNextMonth}
             aria-label="Mes siguiente"
-            className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04]"
+            className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-[9px] border border-black/[0.07] bg-white text-[#1D1D1F] transition-colors hover:bg-black/[0.04] dark:border-white/[0.1] dark:bg-[#2C2C2E] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A3C]"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -126,14 +126,14 @@ export function MonthlyCalendarView({
 
       {/* Helpful gentle hint when filtering "Solo mis materias" with 0 selected */}
       {onlyMine && totalSelectedInCalendar === 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 text-[12.5px] text-[#6E6E73] sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 text-[12.5px] text-[#6E6E73] dark:border-white/[0.07] dark:bg-[#161618] dark:text-[#A1A1A6] sm:px-6">
           <span>
             Estás filtrando por <strong>Mis materias</strong>, pero todavía no elegiste ninguna.
           </span>
           <button
             type="button"
             onClick={onShowAllCourses}
-            className="cursor-pointer font-medium text-[#0071E3] hover:underline"
+            className="cursor-pointer font-medium text-[#0071E3] hover:underline dark:text-[#409CFF]"
           >
             Ver todas las materias
           </button>
@@ -141,12 +141,14 @@ export function MonthlyCalendarView({
       )}
 
       {/* Weekday Column Headers */}
-      <div className="grid grid-cols-7 border-b border-black/[0.05] bg-[#FBFBFD]">
+      <div className="grid grid-cols-7 border-b border-black/[0.05] bg-[#FBFBFD] dark:border-white/[0.07] dark:bg-[#161618]">
         {WEEKDAY_HEADERS.map((label, idx) => (
           <div
             key={label}
             className={`px-1 py-2.5 text-center text-[11.5px] font-medium tracking-[0.01em] sm:px-2 sm:text-[12px] ${
-              idx === 6 ? 'text-[#AEAEB2]' : 'text-[#6E6E73]'
+              idx === 6
+                ? 'text-[#AEAEB2] dark:text-[#636366]'
+                : 'text-[#6E6E73] dark:text-[#A1A1A6]'
             }`}
           >
             {label}
@@ -173,6 +175,7 @@ export function MonthlyCalendarView({
 
           const selectedCount = allDayItems.filter(isItemSelected).length;
           const hasOverlap = selectedCount >= 2;
+          const hasAnyItem = allDayItems.length > 0;
           const isActive = activePopoverDate === cell.iso;
           const isHighlighted = highlightedDate === cell.iso;
 
@@ -180,14 +183,14 @@ export function MonthlyCalendarView({
           const isLastRow = index >= cells.length - 7;
 
           const cellBg = hasOverlap
-            ? 'bg-amber-50/60 hover:bg-amber-50/90'
+            ? 'bg-amber-50/60 hover:bg-amber-50/90 dark:bg-amber-500/[0.12] dark:hover:bg-amber-500/[0.18]'
             : holidayName
-            ? 'bg-[#FCF9F4] hover:bg-[#F9F3E8]'
-            : cell.isSunday
-            ? 'bg-[#FAFAFC] hover:bg-[#F4F4F7]'
-            : !cell.inCurrentMonth
-            ? 'bg-[#FCFCFD] hover:bg-[#F6F6F9]'
-            : 'bg-white hover:bg-[#F9F9FB]';
+              ? 'bg-[#FCF9F4] hover:bg-[#F9F3E8] dark:bg-amber-950/20 dark:hover:bg-amber-950/35'
+              : cell.isSunday
+                ? 'bg-[#FAFAFC] hover:bg-[#F4F4F7] dark:bg-[#171719] dark:hover:bg-[#1F1F22]'
+                : !cell.inCurrentMonth
+                  ? 'bg-[#FCFCFD] hover:bg-[#F6F6F9] dark:bg-[#151517] dark:hover:bg-[#1C1C1F]'
+                  : 'bg-white hover:bg-[#F9F9FB] dark:bg-[#1C1C1E] dark:hover:bg-[#242427]';
 
           return (
             <button
@@ -197,15 +200,15 @@ export function MonthlyCalendarView({
               onClick={(e) => handleCellClick(cell.iso, e)}
               aria-label={`${cell.iso}${primaryBadge ? `, Día ${primaryBadge.perpetualDay}` : ''}${
                 holidayName ? `, Feriado ${holidayName}` : ''
-              }${visibleItems.length > 0 ? `, ${visibleItems.length} materias` : ''}`}
-              className={`cursor-pointer group relative flex min-h-[74px] flex-col items-stretch p-1.5 text-left transition-all duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3] sm:min-h-[116px] sm:p-2 ${cellBg} ${
-                !isLastCol ? 'border-r border-black/[0.05]' : ''
-              } ${!isLastRow ? 'border-b border-black/[0.05]' : ''} ${
+              }${visibleItems.length > 0 ? `, ${visibleItems.length} evaluaciones` : ''}`}
+              className={`cursor-pointer group relative flex min-h-[74px] flex-col items-stretch p-1.5 text-left transition-all duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3] dark:focus-visible:ring-[#0A84FF] sm:min-h-[116px] sm:p-2 ${cellBg} ${
+                !isLastCol ? 'border-r border-black/[0.05] dark:border-white/[0.06]' : ''
+              } ${!isLastRow ? 'border-b border-black/[0.05] dark:border-white/[0.06]' : ''} ${
                 isActive
-                  ? 'z-10 ring-2 ring-inset ring-[#0071E3]'
+                  ? 'z-10 ring-2 ring-inset ring-[#0071E3] dark:ring-[#0A84FF]'
                   : isHighlighted
-                  ? 'z-10 ring-2 ring-inset ring-amber-500'
-                  : ''
+                    ? 'z-10 ring-2 ring-inset ring-amber-500'
+                    : ''
               }`}
             >
               {/* Subtle highlight pulse ring when jumping from OverlapBanner */}
@@ -221,14 +224,14 @@ export function MonthlyCalendarView({
                 <span
                   className={`tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] font-medium transition-colors sm:text-[12.5px] ${
                     cell.isToday
-                      ? 'bg-[#0071E3] font-semibold text-white'
+                      ? 'bg-[#0071E3] font-semibold text-white dark:bg-[#0A84FF]'
                       : !cell.inCurrentMonth
-                      ? 'text-[#C7C7CC]'
-                      : cell.isSunday
-                      ? 'text-[#AEAEB2]'
-                      : primaryBadge
-                      ? 'font-semibold text-[#1D1D1F]'
-                      : 'text-[#6E6E73]'
+                        ? 'text-[#C7C7CC] dark:text-[#48484A]'
+                        : cell.isSunday
+                          ? 'text-[#AEAEB2] dark:text-[#636366]'
+                          : primaryBadge || hasAnyItem
+                            ? 'font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]'
+                            : 'text-[#6E6E73] dark:text-[#A1A1A6]'
                   }`}
                 >
                   {cell.dayNumber}
@@ -236,8 +239,8 @@ export function MonthlyCalendarView({
 
                 {hasOverlap && (
                   <span
-                    title={`${selectedCount} materias tuyas se solapan este día`}
-                    className="inline-flex items-center text-amber-600"
+                    title={`${selectedCount} evaluaciones tuyas se solapan este día`}
+                    className="inline-flex items-center text-amber-600 dark:text-amber-400"
                   >
                     <AlertTriangle className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={2.3} />
                   </span>
@@ -247,7 +250,7 @@ export function MonthlyCalendarView({
               {/* Holiday quiet indicator */}
               {holidayName && (
                 <>
-                  <div className="mb-1 hidden rounded-[7px] bg-amber-500/[0.11] px-1.5 py-1 text-[10.5px] font-medium leading-tight text-[#8A4F08] sm:block">
+                  <div className="mb-1 hidden rounded-[7px] bg-amber-500/[0.11] px-1.5 py-1 text-[10.5px] font-medium leading-tight text-[#8A4F08] dark:bg-amber-500/15 dark:text-amber-300 sm:block">
                     <span className="line-clamp-2">{holidayName}</span>
                   </div>
                   <div className="mt-auto flex items-center justify-center sm:hidden">
@@ -273,24 +276,23 @@ export function MonthlyCalendarView({
                           key={`${course.scheduleKey}-${course.id}`}
                           style={{
                             backgroundColor: palette.accent,
-                            boxShadow: isSelected
-                              ? `0 0 0 1.5px #ffffff, 0 0 0 2.5px ${palette.accent}`
-                              : undefined,
                           }}
                           className={`rounded-full ${
-                            isSelected ? 'h-2 w-2' : 'h-1.5 w-1.5 opacity-80'
+                            isSelected
+                              ? 'h-2 w-2 ring-1 ring-white dark:ring-[#1C1C1E]'
+                              : 'h-1.5 w-1.5 opacity-80'
                           }`}
                         />
                       );
                     })}
                     {visibleItems.length > 4 && (
-                      <span className="tabular-nums text-[9.5px] font-medium leading-none text-[#6E6E73]">
+                      <span className="tabular-nums text-[9.5px] font-medium leading-none text-[#6E6E73] dark:text-[#A1A1A6]">
                         +{visibleItems.length - 4}
                       </span>
                     )}
                   </div>
                   {selectedCount > 0 && !hasOverlap && (
-                    <span className="inline-flex items-center gap-0.5 px-0.5 text-[9.5px] font-semibold leading-none text-[#0071E3]">
+                    <span className="inline-flex items-center gap-0.5 px-0.5 text-[9.5px] font-semibold leading-none text-[#0071E3] dark:text-[#409CFF]">
                       <Check className="h-2.5 w-2.5" strokeWidth={3} />
                       <span className="tabular-nums">{selectedCount}</span>
                     </span>
@@ -309,6 +311,11 @@ export function MonthlyCalendarView({
                     return (
                       <div
                         key={`${course.scheduleKey}-${course.id}`}
+                        title={
+                          course.isCustom && course.evaluationType
+                            ? `${course.name} · ${course.evaluationType}`
+                            : course.name
+                        }
                         style={{
                           backgroundColor: palette.bg,
                           boxShadow: isSelected
@@ -342,7 +349,7 @@ export function MonthlyCalendarView({
                   })}
 
                   {visibleItems.length > 3 && (
-                    <span className="px-1 text-[10.5px] font-medium text-[#6E6E73]">
+                    <span className="px-1 text-[10.5px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
                       +{visibleItems.length - 3} más
                     </span>
                   )}
@@ -354,13 +361,13 @@ export function MonthlyCalendarView({
       </div>
 
       {/* Quiet bottom legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 text-[12px] text-[#6E6E73] sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 text-[12px] text-[#6E6E73] dark:border-white/[0.07] dark:bg-[#161618] dark:text-[#A1A1A6] sm:px-6">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>Hacé clic en cualquier día para ver el detalle y elegir materias</span>
           <span aria-hidden="true" className="hidden sm:inline">
             ·
           </span>
-          <span className="text-[#86868B]">
+          <span className="text-[#86868B] dark:text-[#8E8E93]">
             Domingos y feriados de Uruguay se saltean automáticamente
           </span>
         </span>

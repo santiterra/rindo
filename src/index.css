@@ -1,8 +1,128 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+}
+
+:root {
+  --course-sky-bg: #EBF5FF;
+  --course-sky-bg-hover: #DFEEFF;
+  --course-sky-accent: #0A84FF;
+  --course-sky-text: #0B3A6E;
+  --course-sky-subtext: #2B5E99;
+  --course-sky-ring: rgba(10, 132, 255, 0.28);
+
+  --course-mint-bg: #EAF9F1;
+  --course-mint-bg-hover: #DCF4E7;
+  --course-mint-accent: #28B463;
+  --course-mint-text: #114A2B;
+  --course-mint-subtext: #2C6E49;
+  --course-mint-ring: rgba(40, 180, 99, 0.28);
+
+  --course-lavender-bg: #F3EEFF;
+  --course-lavender-bg-hover: #E9E0FF;
+  --course-lavender-accent: #8E5CF6;
+  --course-lavender-text: #3D1E78;
+  --course-lavender-subtext: #5E3DA0;
+  --course-lavender-ring: rgba(142, 92, 246, 0.28);
+
+  --course-peach-bg: #FFF2E8;
+  --course-peach-bg-hover: #FFE7D6;
+  --course-peach-accent: #F97316;
+  --course-peach-text: #732D09;
+  --course-peach-subtext: #9B461A;
+  --course-peach-ring: rgba(249, 115, 22, 0.28);
+
+  --course-rose-bg: #FFF0F4;
+  --course-rose-bg-hover: #FFE2EA;
+  --course-rose-accent: #F43F6E;
+  --course-rose-text: #7A1634;
+  --course-rose-subtext: #A22E50;
+  --course-rose-ring: rgba(244, 63, 110, 0.28);
+
+  --course-aqua-bg: #E8F8FA;
+  --course-aqua-bg-hover: #D8F2F5;
+  --course-aqua-accent: #06A5B8;
+  --course-aqua-text: #0C4A54;
+  --course-aqua-subtext: #236B77;
+  --course-aqua-ring: rgba(6, 165, 184, 0.28);
+
+  --course-butter-bg: #FEF7E6;
+  --course-butter-bg-hover: #FDEFD0;
+  --course-butter-accent: #D99100;
+  --course-butter-text: #664300;
+  --course-butter-subtext: #8C600A;
+  --course-butter-ring: rgba(217, 145, 0, 0.28);
+
+  --course-periwinkle-bg: #EEF1FF;
+  --course-periwinkle-bg-hover: #E1E6FF;
+  --course-periwinkle-accent: #5865F2;
+  --course-periwinkle-text: #232B78;
+  --course-periwinkle-subtext: #424DA3;
+  --course-periwinkle-ring: rgba(88, 101, 242, 0.28);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --course-sky-bg: rgba(10, 132, 255, 0.16);
+  --course-sky-bg-hover: rgba(10, 132, 255, 0.24);
+  --course-sky-accent: #409CFF;
+  --course-sky-text: #D4E9FF;
+  --course-sky-subtext: #8EC5FF;
+  --course-sky-ring: rgba(64, 156, 255, 0.36);
+
+  --course-mint-bg: rgba(48, 209, 88, 0.15);
+  --course-mint-bg-hover: rgba(48, 209, 88, 0.22);
+  --course-mint-accent: #32D74B;
+  --course-mint-text: #D1F7DC;
+  --course-mint-subtext: #8BE6A4;
+  --course-mint-ring: rgba(50, 215, 75, 0.36);
+
+  --course-lavender-bg: rgba(167, 139, 250, 0.17);
+  --course-lavender-bg-hover: rgba(167, 139, 250, 0.24);
+  --course-lavender-accent: #A78BFA;
+  --course-lavender-text: #E9E0FF;
+  --course-lavender-subtext: #C4B5FD;
+  --course-lavender-ring: rgba(167, 139, 250, 0.36);
+
+  --course-peach-bg: rgba(251, 146, 60, 0.16);
+  --course-peach-bg-hover: rgba(251, 146, 60, 0.24);
+  --course-peach-accent: #FB923C;
+  --course-peach-text: #FFE4CC;
+  --course-peach-subtext: #FDBA74;
+  --course-peach-ring: rgba(251, 146, 60, 0.36);
+
+  --course-rose-bg: rgba(251, 113, 133, 0.16);
+  --course-rose-bg-hover: rgba(251, 113, 133, 0.24);
+  --course-rose-accent: #FB7185;
+  --course-rose-text: #FFE0E6;
+  --course-rose-subtext: #FDA4AF;
+  --course-rose-ring: rgba(251, 113, 133, 0.36);
+
+  --course-aqua-bg: rgba(34, 211, 238, 0.15);
+  --course-aqua-bg-hover: rgba(34, 211, 238, 0.22);
+  --course-aqua-accent: #22D3EE;
+  --course-aqua-text: #CFFAFE;
+  --course-aqua-subtext: #7DD3FC;
+  --course-aqua-ring: rgba(34, 211, 238, 0.36);
+
+  --course-butter-bg: rgba(250, 204, 21, 0.15);
+  --course-butter-bg-hover: rgba(250, 204, 21, 0.22);
+  --course-butter-accent: #FACC15;
+  --course-butter-text: #FEF3C7;
+  --course-butter-subtext: #FDE047;
+  --course-butter-ring: rgba(250, 204, 21, 0.36);
+
+  --course-periwinkle-bg: rgba(129, 140, 248, 0.17);
+  --course-periwinkle-bg-hover: rgba(129, 140, 248, 0.24);
+  --course-periwinkle-accent: #818CF8;
+  --course-periwinkle-text: #E0E7FF;
+  --course-periwinkle-subtext: #A5B4FC;
+  --course-periwinkle-ring: rgba(129, 140, 248, 0.36);
 }
 
 @layer base {
@@ -12,6 +132,11 @@
     color: #1d1d1f;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark {
+    background-color: #0d0d0f;
+    color: #f5f5f7;
   }
 
   h1,
@@ -39,6 +164,14 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(29, 29, 31, 0.26);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 /* Clean native date input styling */
