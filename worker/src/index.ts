@@ -17,8 +17,8 @@ interface ParsedSyncRequest {
 // 32 unambiguous uppercase alphanumeric characters (excludes 0, O, 1, I)
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const NEW_CODE_LENGTH = 8;
-const CODE_REGEX = /^(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}|[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8})$/;
-const SYNC_PATH_REGEX = /^\/sync\/([A-Za-z0-9-]{6,11})$/;
+const CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
+const SYNC_PATH_REGEX = /^\/sync\/([A-Za-z0-9-]{8,9})$/;
 const MAX_BODY_BYTES = 32 * 1024; // 32 KB
 const TTL_SECONDS = 60 * 60 * 24 * 180; // 180 days
 
@@ -503,7 +503,7 @@ export default {
       const normalizedCode = match[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (!CODE_REGEX.test(normalizedCode)) {
         return jsonResponse(
-          { error: 'Código inválido. Debe tener 6 u 8 caracteres alfanuméricos.' },
+          { error: 'Código inválido. Revisá que esté bien escrito.' },
           400,
           corsHeaders
         );

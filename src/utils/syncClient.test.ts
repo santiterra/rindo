@@ -56,19 +56,15 @@ function makePayload(overrides: Partial<SyncStatePayload> = {}): SyncStatePayloa
 }
 
 describe('sync code helpers', () => {
-  it('normalizes, validates, formats, and masks 6- and 8-character alphanumeric codes', () => {
-    // Legacy 6-character codes
-    expect(normalizeSyncCode(' k7m-9p2 ')).toBe('K7M9P2');
-    expect(isValidSyncCode('k7m-9p2')).toBe(true);
-    expect(isValidSyncCode('K7M 9P2')).toBe(true);
-    expect(formatSyncCode('k7m9p2')).toBe('K7M-9P2');
-    expect(maskSyncCode('K7M9P2')).toBe('•••-•••');
+  it('normalizes, validates, formats, and masks 8-character alphanumeric codes', () => {
+    // Legacy 6-character codes are no longer accepted
+    expect(isValidSyncCode('k7m-9p2')).toBe(false);
 
     // New 8-character codes
     expect(normalizeSyncCode(' k7m9-p2qr ')).toBe('K7M9P2QR');
     expect(isValidSyncCode('k7m9-p2qr')).toBe(true);
-    expect(formatSyncCode('k7m9p2qr')).toBe('K7M9-P2QR');
-    expect(maskSyncCode('K7M9P2QR')).toBe('••••-••••');
+    expect(formatSyncCode('k7m9p2qr')).toBe('K7M9P2QR');
+    expect(maskSyncCode('K7M9P2QR')).toBe('••••••••');
 
     // Rejects ambiguous characters (0, O, 1, I) and unsupported lengths
     expect(isValidSyncCode('O0I123')).toBe(false);
@@ -297,7 +293,7 @@ describe('sync HTTP client', () => {
     );
 
     await expect(
-      fetchSyncSnapshot('K7M-9P2', 'https://rindo-sync.example.workers.dev')
+      fetchSyncSnapshot('K7M9-P2QR', 'https://rindo-sync.example.workers.dev')
     ).rejects.toThrow('No encontramos ningún cronograma con ese código.');
   });
 });

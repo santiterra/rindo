@@ -1131,7 +1131,7 @@ export default function App() {
     : undefined;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#1D1D1F] transition-colors duration-200 dark:bg-[#0D0D0F] dark:text-[#F5F5F7]">
+    <div className="flex min-h-dvh flex-col bg-[#F5F5F7] text-[#1D1D1F] transition-colors duration-200 dark:bg-[#0D0D0F] dark:text-[#F5F5F7]">
       <TopBar
         mode={mode}
         onModeChange={setMode}
@@ -1495,7 +1495,7 @@ export default function App() {
 
       {/* Clean production footer */}
       <footer className="mt-auto border-t border-black/[0.05] bg-white/50 dark:border-white/[0.07] dark:bg-[#1C1C1E]/50">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[11.5px] text-[#86868B] dark:text-[#8E8E93] sm:px-6 lg:px-7">
+        <div className="mx-auto flex max-w-[1800px] flex-col items-center justify-center gap-0.5 px-4 py-2 text-center text-[10.5px] leading-tight sm:flex-row sm:flex-wrap sm:justify-between sm:gap-2 sm:py-2.5 sm:text-left sm:text-[11.5px] text-[#86868B] dark:text-[#8E8E93] sm:px-6 lg:px-7">
           <span>
             Rindo · Facultad de Ingeniería (FING · UdelaR)
           </span>

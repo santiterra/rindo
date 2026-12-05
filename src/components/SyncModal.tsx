@@ -229,7 +229,7 @@ export function SyncModal({
     e.preventDefault();
     const normalized = normalizeSyncCode(codeInput);
     if (!isValidSyncCode(normalized)) {
-      setLocalError('Ingresá un código válido de 6 u 8 caracteres (ej. K7M9-P2QR).');
+      setLocalError('Ingresá un código válido (ej. K7M9P2QR).');
       return;
     }
 
@@ -420,7 +420,7 @@ export function SyncModal({
                   Generar un código nuevo
                 </p>
                 <p className="mt-0.5 text-[12px] leading-relaxed text-[#6E6E73] dark:text-[#A1A1A6]">
-                  Creá un código de 8 caracteres con tus materias y fechas actuales para vincular
+                  Creá un código con tus materias y fechas actuales para vincular
                   otro navegador.
                 </p>
                 {turnstileSiteKey && (
@@ -467,8 +467,8 @@ export function SyncModal({
                       setLocalError(null);
                       setPendingSnapshot(null);
                     }}
-                    placeholder="K7M9-P2QR"
-                    maxLength={9}
+                    placeholder="K7M9P2QR"
+                    maxLength={8}
                     autoComplete="off"
                     spellCheck={false}
                     className="h-9.5 min-w-0 flex-1 rounded-[10px] border border-black/[0.1] bg-[#F5F5F7]/70 px-3 font-mono text-[15px] font-semibold tracking-[0.12em] text-[#1D1D1F] uppercase placeholder:font-normal placeholder:tracking-[0.08em] placeholder:text-[#86868B] focus:border-[#0071E3] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15 dark:border-white/[0.12] dark:bg-[#2C2C2E]/70 dark:text-[#F5F5F7] dark:placeholder:text-[#8E8E93] dark:focus:border-[#0A84FF] dark:focus:bg-[#1C1C1E] dark:focus:ring-[#0A84FF]/20"

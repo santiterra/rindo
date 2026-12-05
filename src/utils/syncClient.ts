@@ -70,7 +70,7 @@ const MAX_DURATION_MINUTES = 1440;
 
 // Matches the 32-character unambiguous alphabet used by the Cloudflare Worker.
 // Accepts both legacy 6-char codes and new 8-char codes.
-export const SYNC_CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6,8}$/;
+export const SYNC_CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
 
 export function normalizeSyncCode(raw: string): string {
   return raw
@@ -81,19 +81,15 @@ export function normalizeSyncCode(raw: string): string {
 
 export function isValidSyncCode(raw: string): boolean {
   const clean = normalizeSyncCode(raw);
-  return (clean.length === 6 || clean.length === 8) && SYNC_CODE_REGEX.test(clean);
+  return SYNC_CODE_REGEX.test(clean);
 }
 
 export function formatSyncCode(raw: string): string {
-  const clean = normalizeSyncCode(raw).slice(0, 8);
-  if (clean.length <= 3) return clean;
-  if (clean.length <= 6) return `${clean.slice(0, 3)}-${clean.slice(3)}`;
-  return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  return normalizeSyncCode(raw).slice(0, 8);
 }
 
-export function maskSyncCode(raw: string): string {
-  const clean = normalizeSyncCode(raw);
-  return clean.length <= 6 ? '•••-•••' : '••••-••••';
+export function maskSyncCode(_raw: string): string {
+  return '••••••••';
 }
 
 function isPlausibleIso(iso: string): boolean {
@@ -410,7 +406,7 @@ export async function fetchSyncSnapshot(
 ): Promise<SyncSnapshot> {
   const code = normalizeSyncCode(rawCode);
   if (!isValidSyncCode(code)) {
-    throw new Error('El código debe tener 6 u 8 caracteres alfanuméricos (ej. K7M9-P2QR).');
+    throw new Error('Código inválido (ej. K7M9P2QR).');
   }
 
   const url = `${resolveBaseUrl(baseUrl)}/sync/${code}`;
