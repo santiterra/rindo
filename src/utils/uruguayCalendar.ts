@@ -1,4 +1,8 @@
-import type { PerpetualCourseItem } from '../data/calendarioPerpetuo';
+import type {
+  PerpetualCourseItem,
+  ScheduleKey,
+  ScheduleMetadata,
+} from '../data/calendarioPerpetuo';
 
 export interface HolidayInfo {
   iso: string;
@@ -528,4 +532,253 @@ export function downloadIcsFile(filename: string, content: string): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export interface SyncedCalendarItem extends PerpetualCourseItem {
+  scheduleKey: ScheduleKey;
+  scheduleTitle: string;
+  scheduleShortLabel: string;
+  isoDate: string;
+}
+
+export interface SyncedDayBadge {
+  scheduleKey: ScheduleKey;
+  shortLabel: string;
+  perpetualDay: number;
+}
+
+export interface SyncedPeriodSummary {
+  scheduleKey: ScheduleKey;
+  title: string;
+  shortLabel: string;
+  firstExamIso: string;
+  lastExamIso: string;
+  holidaysCount: number;
+}
+
+export interface MergedCalendarResult {
+  dateToItems: Map<string, SyncedCalendarItem[]>;
+  dateToDayBadges: Map<string, SyncedDayBadge[]>;
+  activePeriods: SyncedPeriodSummary[];
+}
+
+export const SCHEDULE_SHORT_LABELS: Record<ScheduleKey, string> = {
+  'parciales-s1-p1': '1° Sem · 1° Parcial',
+  'parciales-s1-p2': '1° Sem · 2° Parcial',
+  'parciales-s2-p1': '2° Sem · 1° Parcial',
+  'parciales-s2-p2': '2° Sem · 2° Parcial',
+  'examenes-febrero': 'Ex. Febrero',
+  'examenes-julio': 'Ex. Julio',
+  'examenes-diciembre': 'Ex. Diciembre',
+};
+
+function isValidStartYear(iso: string | undefined): iso is string {
+  if (!iso) return false;
+  const parsed = parseIsoDate(iso);
+  return Boolean(parsed && parsed.getFullYear() >= 2000 && parsed.getFullYear() <= 2100);
+}
+
+/**
+ * Synchronizes all periods that have a valid start date onto a single unified calendar map.
+ * Allows viewing e.g. 2nd semester 2nd partials and December exams seamlessly on the same calendar.
+ */
+export function computeMergedCalendars(
+  schedules: Record<ScheduleKey, ScheduleMetadata>,
+  startDateBySchedule: Partial<Record<ScheduleKey, string>>,
+  activeScheduleKey: ScheduleKey
+): MergedCalendarResult {
+  const dateToItems = new Map<string, SyncedCalendarItem[]>();
+  const dateToDayBadges = new Map<string, SyncedDayBadge[]>();
+  const activePeriods: SyncedPeriodSummary[] = [];
+
+  const keys = Object.keys(schedules) as ScheduleKey[];
+  // Process active schedule first so its items/badges naturally lead on colliding dates
+  const orderedKeys = [
+    activeScheduleKey,
+    ...keys.filter((k) => k !== activeScheduleKey),
+  ];
+
+  for (const key of orderedKeys) {
+    const startIso = startDateBySchedule[key];
+    if (!isValidStartYear(startIso)) continue;
+
+    const schedule = schedules[key];
+    const computed = computeScheduleDates(schedule.items, startIso);
+    if (!computed.firstExamIso || !computed.lastExamIso) continue;
+
+    const shortLabel = SCHEDULE_SHORT_LABELS[key];
+    activePeriods.push({
+      scheduleKey: key,
+      title: schedule.title,
+      shortLabel,
+      firstExamIso: computed.firstExamIso,
+      lastExamIso: computed.lastExamIso,
+      holidaysCount: computed.holidaysInRange.length,
+    });
+
+    for (const day of computed.days) {
+      if (!day.isoDate) continue;
+
+      const badges = dateToDayBadges.get(day.isoDate) ?? [];
+      badges.push({
+        scheduleKey: key,
+        shortLabel,
+        perpetualDay: day.perpetualDay,
+      });
+      dateToDayBadges.set(day.isoDate, badges);
+
+      const bucket = dateToItems.get(day.isoDate) ?? [];
+      for (const item of day.items) {
+        bucket.push({
+          ...item,
+          scheduleKey: key,
+          scheduleTitle: schedule.title,
+          scheduleShortLabel: shortLabel,
+          isoDate: day.isoDate,
+        });
+      }
+      dateToItems.set(day.isoDate, bucket);
+    }
+  }
+
+  activePeriods.sort((a, b) => a.firstExamIso.localeCompare(b.firstExamIso));
+
+  return {
+    dateToItems,
+    dateToDayBadges,
+    activePeriods,
+  };
+}
+
+export type SelectionGroupKey =
+  | 'parciales-s1'
+  | 'parciales-s2'
+  | 'examenes-febrero'
+  | 'examenes-julio'
+  | 'examenes-diciembre';
+
+/**
+ * Maps each schedule to its "Mis materias" selection bucket:
+ * - 1er Parcial and 2do Parcial of the same semester share the same selected courses.
+ * - Each exam period (Febrero, Julio, Diciembre) keeps its own independent selected courses.
+ */
+export function getSelectionGroupKey(scheduleKey: ScheduleKey): SelectionGroupKey {
+  if (scheduleKey === 'parciales-s1-p1' || scheduleKey === 'parciales-s1-p2') {
+    return 'parciales-s1';
+  }
+  if (scheduleKey === 'parciales-s2-p1' || scheduleKey === 'parciales-s2-p2') {
+    return 'parciales-s2';
+  }
+  return scheduleKey;
+}
+
+/**
+ * Finds all real calendar dates where 2 or more selected courses collide across all synced periods.
+ */
+export function findMergedOverlaps(
+  dateToItems: Map<string, SyncedCalendarItem[]>,
+  isSelected: (item: SyncedCalendarItem) => boolean
+): OverlapConflict[] {
+  const conflicts: OverlapConflict[] = [];
+  const sortedDates = Array.from(dateToItems.keys()).sort();
+
+  for (const isoDate of sortedDates) {
+    const dayItems = dateToItems.get(isoDate) ?? [];
+    const selectedOnDay = dayItems.filter(isSelected);
+    if (selectedOnDay.length >= 2) {
+      conflicts.push({
+        perpetualDay: selectedOnDay[0].perpetualDay,
+        isoDate,
+        courses: selectedOnDay,
+      });
+    }
+  }
+
+  return conflicts;
+}
+
+/**
+ * Generates a single RFC 5545 .ics calendar file containing all selected courses across synced periods.
+ */
+export function generateMergedIcsContent(
+  calendarName: string,
+  dateToItems: Map<string, SyncedCalendarItem[]>,
+  isSelected: (item: SyncedCalendarItem) => boolean
+): string {
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Rindo//Calendario Perpetuo FING UdelaR//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
+    'X-WR-TIMEZONE:America/Montevideo',
+    'BEGIN:VTIMEZONE',
+    'TZID:America/Montevideo',
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:-0300',
+    'TZOFFSETTO:-0300',
+    'TZNAME:-03',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+  ];
+
+  const nowStamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
+
+  const sortedDates = Array.from(dateToItems.keys()).sort();
+  for (const isoDate of sortedDates) {
+    const parsedDay = parseIsoDate(isoDate);
+    if (!parsedDay) continue;
+
+    const dateCompact = isoDate.replace(/-/g, '');
+    const nextDateCompact = toIsoDate(addDays(parsedDay, 1)).replace(/-/g, '');
+    const dayItems = dateToItems.get(isoDate) ?? [];
+
+    for (const course of dayItems) {
+      if (!isSelected(course)) continue;
+
+      const uid = `rindo-${course.scheduleKey}-${course.id}-${dateCompact}@rindo.fing.udelar.edu.uy`;
+      const summary = escapeIcsText(`${course.name} (${course.scheduleTitle})`);
+      const location = escapeIcsText(
+        course.room
+          ? `FING UdelaR - ${course.room}`
+          : 'Facultad de Ingeniería (FING - UdelaR)'
+      );
+      const description = escapeIcsText(
+        course.code
+          ? `${course.scheduleTitle} · Día ${course.perpetualDay} del calendario perpetuo · Código ${course.code}`
+          : `${course.scheduleTitle} · Día ${course.perpetualDay} del calendario perpetuo`
+      );
+
+      lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${nowStamp}`);
+
+      if (course.startTime && course.endTime) {
+        const startCompact = formatIcsTime(course.startTime);
+        const endCompact = formatIcsTime(course.endTime);
+        lines.push(
+          `DTSTART;TZID=America/Montevideo:${dateCompact}T${startCompact}`,
+          `DTEND;TZID=America/Montevideo:${dateCompact}T${endCompact}`
+        );
+      } else {
+        lines.push(
+          `DTSTART;VALUE=DATE:${dateCompact}`,
+          `DTEND;VALUE=DATE:${nextDateCompact}`
+        );
+      }
+
+      lines.push(
+        `SUMMARY:${summary}`,
+        `LOCATION:${location}`,
+        `DESCRIPTION:${description}`,
+        'END:VEVENT'
+      );
+    }
+  }
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
 }

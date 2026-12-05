@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import type { PerpetualCourseItem } from '../data/calendarioPerpetuo';
+import { SCHEDULES, type PerpetualCourseItem } from '../data/calendarioPerpetuo';
 import {
   addDays,
   applyLey16805Shift,
   buildMonthGrid,
+  computeMergedCalendars,
   computeScheduleDates,
   escapeIcsText,
+  findMergedOverlaps,
   findSelectedOverlaps,
   formatCompactDateEs,
   formatLongDateEs,
   formatMonthYearEs,
   formatShortDateEs,
   generateIcsContent,
+  generateMergedIcsContent,
   getEasterSunday,
+  getSelectionGroupKey,
   getUruguayHolidaysForYears,
   getUruguayHolidaysMap,
   parseIsoDate,
@@ -391,5 +395,55 @@ describe('date & formatting helpers', () => {
     expect(formatLongDateEs('2026-05-18')).toBe('Lunes 18 de mayo');
     expect(formatShortDateEs('2026-05-18')).toBe('Lun 18 may');
     expect(formatCompactDateEs('2026-05-18')).toBe('18 may');
+  });
+});
+
+describe('multi-period calendar synchronization & selection groups', () => {
+  it('shares selection group between 1st and 2nd partial of the same semester, and isolates exam periods', () => {
+    expect(getSelectionGroupKey('parciales-s1-p1')).toBe('parciales-s1');
+    expect(getSelectionGroupKey('parciales-s1-p2')).toBe('parciales-s1');
+    expect(getSelectionGroupKey('parciales-s2-p1')).toBe('parciales-s2');
+    expect(getSelectionGroupKey('parciales-s2-p2')).toBe('parciales-s2');
+    expect(getSelectionGroupKey('examenes-febrero')).toBe('examenes-febrero');
+    expect(getSelectionGroupKey('examenes-julio')).toBe('examenes-julio');
+    expect(getSelectionGroupKey('examenes-diciembre')).toBe('examenes-diciembre');
+  });
+
+  it('merges multiple loaded periods onto one calendar and respects per-group selection', () => {
+    const merged = computeMergedCalendars(
+      SCHEDULES,
+      {
+        'parciales-s2-p2': '2026-10-29',
+        'examenes-diciembre': '2026-12-04',
+      },
+      'parciales-s2-p2'
+    );
+
+    expect(merged.activePeriods.map((p) => p.scheduleKey)).toEqual([
+      'parciales-s2-p2',
+      'examenes-diciembre',
+    ]);
+
+    // 2do Semestre 2do Parcial Día 1 = Thu 2026-10-29
+    expect(merged.dateToDayBadges.get('2026-10-29')?.[0].scheduleKey).toBe('parciales-s2-p2');
+    // Exámenes Diciembre Día 8 (Redes de Computadoras) = Sat 2026-12-12 (starting Fri 04/12, skipping Sun 06/12)
+    const dec12Items = merged.dateToItems.get('2026-12-12') ?? [];
+    expect(dec12Items.some((c) => c.id === 'redes' && c.scheduleKey === 'examenes-diciembre')).toBe(
+      true
+    );
+
+    // Independent selection: select 'redes' only in December exams, 'gal2' only in S2 partials
+    const isSelected = (item: { scheduleKey: string; id: string }) =>
+      (item.scheduleKey === 'parciales-s2-p2' && item.id === 'gal2') ||
+      (item.scheduleKey === 'examenes-diciembre' && item.id === 'redes');
+
+    const overlaps = findMergedOverlaps(merged.dateToItems, isSelected);
+    expect(overlaps).toEqual([]);
+
+    const ics = generateMergedIcsContent('Rindo - Sincronizado', merged.dateToItems, isSelected);
+    expect(ics).toContain('Redes de Computadoras (Exámenes · Diciembre)');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261212');
+    expect(ics).toContain('Geometría y Álgebra Lineal 2 (2do Semestre · 2do Parcial)');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261029');
   });
 });

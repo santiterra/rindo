@@ -1,46 +1,65 @@
 import { useMemo, type MouseEvent } from 'react';
-import { AlertTriangle, Check, ChevronLeft, ChevronRight } from 'lucide-react';
-import { COURSE_PALETTES, type PerpetualCourseItem } from '../data/calendarioPerpetuo';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Layers } from 'lucide-react';
+import { COURSE_PALETTES, type ScheduleKey } from '../data/calendarioPerpetuo';
 import {
   buildMonthGrid,
   formatCompactDateEs,
   formatMonthYearEs,
   getUruguayHolidaysForYears,
   type ComputedScheduleResult,
+  type MergedCalendarResult,
+  type SyncedCalendarItem,
 } from '../utils/uruguayCalendar';
 
 interface MonthlyCalendarViewProps {
   year: number;
   monthIndex: number;
   computed: ComputedScheduleResult;
-  selectedCourseIds: Set<string>;
+  merged: MergedCalendarResult;
+  activeScheduleKey: ScheduleKey;
+  isItemSelected: (item: SyncedCalendarItem) => boolean;
   onlyMine: boolean;
   activePopoverDate: string | null;
   highlightedDate?: string | null;
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onJumpToStartMonth: () => void;
+  onSelectSyncedPeriod: (key: ScheduleKey, firstExamIso: string) => void;
   onSelectDay: (isoDate: string, anchorRect: DOMRect) => void;
   onShowAllCourses: () => void;
 }
 
 const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
+const COMPACT_PERIOD_TAG: Record<ScheduleKey, string> = {
+  'parciales-s1-p1': '1°P',
+  'parciales-s1-p2': '2°P',
+  'parciales-s2-p1': '1°P',
+  'parciales-s2-p2': '2°P',
+  'examenes-febrero': 'Feb',
+  'examenes-julio': 'Jul',
+  'examenes-diciembre': 'Dic',
+};
+
 export function MonthlyCalendarView({
   year,
   monthIndex,
   computed,
-  selectedCourseIds,
+  merged,
+  activeScheduleKey,
+  isItemSelected,
   onlyMine,
   activePopoverDate,
   highlightedDate = null,
   onPrevMonth,
   onNextMonth,
   onJumpToStartMonth,
+  onSelectSyncedPeriod,
   onSelectDay,
   onShowAllCourses,
 }: MonthlyCalendarViewProps) {
   const cells = useMemo(() => buildMonthGrid(year, monthIndex), [year, monthIndex]);
+  const isMultiPeriod = merged.activePeriods.length > 1;
 
   // Dynamically compute Uruguay holidays for the viewed year ± 1 so browsing far years stays accurate
   const monthHolidaysMap = useMemo(
@@ -53,10 +72,15 @@ export function MonthlyCalendarView({
     onSelectDay(iso, rect);
   };
 
-  const totalSelectedInSchedule = computed.days.reduce(
-    (acc, day) => acc + day.items.filter((i) => selectedCourseIds.has(i.id)).length,
-    0
-  );
+  const totalSelectedInCalendar = useMemo(() => {
+    let count = 0;
+    merged.dateToItems.forEach((items) => {
+      for (const item of items) {
+        if (isItemSelected(item)) count += 1;
+      }
+    });
+    return count;
+  }, [merged.dateToItems, isItemSelected]);
 
   return (
     <section className="overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)]">
@@ -66,7 +90,7 @@ export function MonthlyCalendarView({
           <h2 className="font-[var(--font-display)] text-[19px] font-semibold tracking-[-0.02em] text-[#1D1D1F]">
             {formatMonthYearEs(year, monthIndex)}
           </h2>
-          {computed.firstExamIso && computed.lastExamIso && (
+          {!isMultiPeriod && computed.firstExamIso && computed.lastExamIso && (
             <p className="tabular-nums text-[12.5px] text-[#6E6E73]">
               <span>
                 Período {formatCompactDateEs(computed.firstExamIso)} –{' '}
@@ -115,8 +139,41 @@ export function MonthlyCalendarView({
         </div>
       </div>
 
+      {/* Synced periods strip when 2+ periods have start dates loaded */}
+      {isMultiPeriod && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 sm:px-6">
+          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#6E6E73] whitespace-nowrap">
+            <Layers className="h-3.5 w-3.5 text-[#0071E3]" />
+            Sincronizados:
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {merged.activePeriods.map((period) => {
+              const isCurrent = period.scheduleKey === activeScheduleKey;
+              return (
+                <button
+                  key={period.scheduleKey}
+                  type="button"
+                  onClick={() => onSelectSyncedPeriod(period.scheduleKey, period.firstExamIso)}
+                  className={`cursor-pointer tabular-nums inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-all duration-150 whitespace-nowrap ${
+                    isCurrent
+                      ? 'bg-[#0071E3]/[0.12] text-[#0071E3] ring-1 ring-inset ring-[#0071E3]/25'
+                      : 'bg-black/[0.045] text-[#515154] hover:bg-black/[0.08] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  <span>{period.shortLabel}</span>
+                  <span className="opacity-70">
+                    {formatCompactDateEs(period.firstExamIso)} –{' '}
+                    {formatCompactDateEs(period.lastExamIso)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Helpful gentle hint when filtering "Solo mis materias" with 0 selected */}
-      {onlyMine && totalSelectedInSchedule === 0 && (
+      {onlyMine && totalSelectedInCalendar === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FBFBFD] px-5 py-2.5 text-[12.5px] text-[#6E6E73] sm:px-6">
           <span>
             Estás filtrando por <strong>Mis materias</strong>, pero todavía no elegiste ninguna.
@@ -148,22 +205,21 @@ export function MonthlyCalendarView({
       {/* Monthly Grid */}
       <div className="grid grid-cols-7">
         {cells.map((cell, index) => {
-          const allDayItems = computed.dateToItems.get(cell.iso) ?? [];
-          const perpetualDay = computed.dateToPerpetualDay.get(cell.iso);
+          const allDayItems = merged.dateToItems.get(cell.iso) ?? [];
+          const dayBadges = merged.dateToDayBadges.get(cell.iso) ?? [];
+          const primaryBadge = dayBadges[0];
           const holidayName = monthHolidaysMap.get(cell.iso);
 
           const filteredItems = onlyMine
-            ? allDayItems.filter((item) => selectedCourseIds.has(item.id))
+            ? allDayItems.filter(isItemSelected)
             : allDayItems;
 
           // Prioritize user's selected courses first so they never hide behind "+N más"
           const visibleItems = [...filteredItems].sort(
-            (a, b) => Number(selectedCourseIds.has(b.id)) - Number(selectedCourseIds.has(a.id))
+            (a, b) => Number(isItemSelected(b)) - Number(isItemSelected(a))
           );
 
-          const selectedCount = allDayItems.filter((item) =>
-            selectedCourseIds.has(item.id)
-          ).length;
+          const selectedCount = allDayItems.filter(isItemSelected).length;
           const hasOverlap = selectedCount >= 2;
           const isActive = activePopoverDate === cell.iso;
           const isHighlighted = highlightedDate === cell.iso;
@@ -181,13 +237,26 @@ export function MonthlyCalendarView({
             ? 'bg-[#FCFCFD] hover:bg-[#F6F6F9]'
             : 'bg-white hover:bg-[#F9F9FB]';
 
+          const badgeLabel = primaryBadge
+            ? isMultiPeriod
+              ? `${COMPACT_PERIOD_TAG[primaryBadge.scheduleKey]}·D${primaryBadge.perpetualDay}`
+              : `D${primaryBadge.perpetualDay}`
+            : null;
+
+          const badgeTitle =
+            dayBadges.length > 0
+              ? dayBadges
+                  .map((b) => `${b.shortLabel}: Día ${b.perpetualDay}`)
+                  .join(' · ')
+              : undefined;
+
           return (
             <button
               key={cell.iso}
               type="button"
               data-iso={cell.iso}
               onClick={(e) => handleCellClick(cell.iso, e)}
-              aria-label={`${cell.iso}${perpetualDay ? `, Día ${perpetualDay}` : ''}${
+              aria-label={`${cell.iso}${primaryBadge ? `, ${primaryBadge.shortLabel} Día ${primaryBadge.perpetualDay}` : ''}${
                 holidayName ? `, Feriado ${holidayName}` : ''
               }${visibleItems.length > 0 ? `, ${visibleItems.length} materias` : ''}`}
               className={`cursor-pointer group relative flex min-h-[74px] flex-col items-stretch p-1.5 text-left transition-all duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3] sm:min-h-[116px] sm:p-2 ${cellBg} ${
@@ -218,7 +287,7 @@ export function MonthlyCalendarView({
                       ? 'text-[#C7C7CC]'
                       : cell.isSunday
                       ? 'text-[#AEAEB2]'
-                      : perpetualDay
+                      : primaryBadge
                       ? 'font-semibold text-[#1D1D1F]'
                       : 'text-[#6E6E73]'
                   }`}
@@ -235,9 +304,17 @@ export function MonthlyCalendarView({
                       <AlertTriangle className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={2.3} />
                     </span>
                   )}
-                  {perpetualDay && (
-                    <span className="tabular-nums hidden text-[10.5px] font-medium text-[#86868B] sm:inline">
-                      D{perpetualDay}
+                  {badgeLabel && (
+                    <span
+                      title={badgeTitle}
+                      className={`tabular-nums hidden text-[10px] font-medium sm:inline ${
+                        isMultiPeriod && primaryBadge?.scheduleKey !== activeScheduleKey
+                          ? 'text-[#0071E3]'
+                          : 'text-[#86868B]'
+                      }`}
+                    >
+                      {badgeLabel}
+                      {dayBadges.length > 1 ? `+${dayBadges.length - 1}` : ''}
                     </span>
                   )}
                 </div>
@@ -262,14 +339,14 @@ export function MonthlyCalendarView({
               {visibleItems.length > 0 && (
                 <div className="mt-auto flex flex-col gap-1 sm:hidden">
                   <div className="flex flex-wrap items-center gap-1 px-0.5">
-                    {visibleItems.slice(0, 4).map((course: PerpetualCourseItem) => {
+                    {visibleItems.slice(0, 4).map((course: SyncedCalendarItem) => {
                       const palette =
                         COURSE_PALETTES[course.colorIndex % COURSE_PALETTES.length];
-                      const isSelected = selectedCourseIds.has(course.id);
+                      const isSelected = isItemSelected(course);
 
                       return (
                         <span
-                          key={course.id}
+                          key={`${course.scheduleKey}-${course.id}`}
                           style={{
                             backgroundColor: palette.accent,
                             boxShadow: isSelected
@@ -300,14 +377,14 @@ export function MonthlyCalendarView({
               {/* Desktop (>= 640px): Soft pastel blocks with vertical left accent bar */}
               {visibleItems.length > 0 && (
                 <div className="hidden flex-1 flex-col gap-1 overflow-hidden sm:flex">
-                  {visibleItems.slice(0, 3).map((course: PerpetualCourseItem) => {
+                  {visibleItems.slice(0, 3).map((course: SyncedCalendarItem) => {
                     const palette =
                       COURSE_PALETTES[course.colorIndex % COURSE_PALETTES.length];
-                    const isSelected = selectedCourseIds.has(course.id);
+                    const isSelected = isItemSelected(course);
 
                     return (
                       <div
-                        key={course.id}
+                        key={`${course.scheduleKey}-${course.id}`}
                         style={{
                           backgroundColor: palette.bg,
                           boxShadow: isSelected

@@ -39,7 +39,7 @@ export function OverlapBanner({
               const courseNames = conflict.courses.map((c) => c.name).join(' · ');
               return (
                 <li
-                  key={conflict.perpetualDay}
+                  key={conflict.isoDate ?? `day-${conflict.perpetualDay}`}
                   className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-amber-900"
                 >
                   <span>

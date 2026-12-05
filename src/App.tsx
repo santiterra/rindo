@@ -18,15 +18,39 @@ import {
   type Semester,
 } from './data/calendarioPerpetuo';
 import {
+  computeMergedCalendars,
   computeScheduleDates,
   downloadIcsFile,
+  findMergedOverlaps,
   findSelectedOverlaps,
   generateIcsContent,
+  generateMergedIcsContent,
+  getSelectionGroupKey,
   getUruguayHolidaysForYears,
   parseIsoDate,
+  type SelectionGroupKey,
+  type SyncedCalendarItem,
 } from './utils/uruguayCalendar';
 
 const STORAGE_KEY = 'calendario-fing-v1';
+
+const SELECTION_GROUP_KEYS: SelectionGroupKey[] = [
+  'parciales-s1',
+  'parciales-s2',
+  'examenes-febrero',
+  'examenes-julio',
+  'examenes-diciembre',
+];
+
+function createDefaultSelectedByGroup(): Record<SelectionGroupKey, string[]> {
+  return {
+    'parciales-s1': [...DEFAULT_SELECTED_COURSE_IDS],
+    'parciales-s2': [],
+    'examenes-febrero': [],
+    'examenes-julio': [],
+    'examenes-diciembre': [],
+  };
+}
 
 function isPlausibleStartDate(iso: string): boolean {
   const parsed = parseIsoDate(iso);
@@ -38,15 +62,47 @@ interface PersistedState {
   semester: Semester;
   partial: PartialNumber;
   examPeriod: ExamPeriod;
-  selectedCourseIds: string[];
+  selectedByGroup: Record<SelectionGroupKey, string[]>;
   startDateBySchedule: Partial<Record<ScheduleKey, string>>;
+}
+
+interface LegacyPersistedState extends Partial<PersistedState> {
+  selectedCourseIds?: unknown;
 }
 
 function loadInitialState(): PersistedState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedState>;
+      const parsed = JSON.parse(raw) as LegacyPersistedState;
+      const defaults = createDefaultSelectedByGroup();
+
+      if (parsed.selectedByGroup && typeof parsed.selectedByGroup === 'object') {
+        for (const groupKey of SELECTION_GROUP_KEYS) {
+          const rawList = parsed.selectedByGroup[groupKey];
+          if (Array.isArray(rawList)) {
+            defaults[groupKey] = rawList.filter((id): id is string => typeof id === 'string');
+          }
+        }
+      } else if (Array.isArray(parsed.selectedCourseIds)) {
+        // Migrate legacy flat selection into 1er Semestre; keep other periods independent
+        defaults['parciales-s1'] = parsed.selectedCourseIds.filter(
+          (id): id is string => typeof id === 'string'
+        );
+      }
+
+      const startDateBySchedule: Partial<Record<ScheduleKey, string>> = {};
+      if (parsed.startDateBySchedule && typeof parsed.startDateBySchedule === 'object') {
+        const rawDates = parsed.startDateBySchedule as Record<string, unknown>;
+        for (const [key, val] of Object.entries(rawDates)) {
+          if (typeof val !== 'string') continue;
+          const mappedKey = (key === 'examenes-agosto' ? 'examenes-julio' : key) as ScheduleKey;
+          if (mappedKey in SCHEDULES) {
+            startDateBySchedule[mappedKey] = val;
+          }
+        }
+      }
+
       return {
         mode: parsed.mode === 'examenes' ? 'examenes' : 'parciales',
         semester: parsed.semester === 2 ? 2 : 1,
@@ -57,13 +113,8 @@ function loadInitialState(): PersistedState {
             : parsed.examPeriod === 'diciembre'
               ? 'diciembre'
               : 'febrero',
-        selectedCourseIds: Array.isArray(parsed.selectedCourseIds)
-          ? parsed.selectedCourseIds.filter((id): id is string => typeof id === 'string')
-          : [...DEFAULT_SELECTED_COURSE_IDS],
-        startDateBySchedule:
-          parsed.startDateBySchedule && typeof parsed.startDateBySchedule === 'object'
-            ? parsed.startDateBySchedule
-            : {},
+        selectedByGroup: defaults,
+        startDateBySchedule,
       };
     }
   } catch {
@@ -75,7 +126,7 @@ function loadInitialState(): PersistedState {
     semester: 1,
     partial: 1,
     examPeriod: 'febrero',
-    selectedCourseIds: [...DEFAULT_SELECTED_COURSE_IDS],
+    selectedByGroup: createDefaultSelectedByGroup(),
     startDateBySchedule: {},
   };
 }
@@ -87,16 +138,36 @@ export default function App() {
   const [semester, setSemester] = useState<Semester>(initial.semester);
   const [partial, setPartial] = useState<PartialNumber>(initial.partial);
   const [examPeriod, setExamPeriod] = useState<ExamPeriod>(initial.examPeriod);
-  const [selectedCourseIds, setSelectedCourseIds] = useState<Set<string>>(
-    () => new Set(initial.selectedCourseIds)
+  const [selectedByGroup, setSelectedByGroup] = useState<Record<SelectionGroupKey, string[]>>(
+    initial.selectedByGroup
   );
   const [startDateBySchedule, setStartDateBySchedule] = useState<
     Partial<Record<ScheduleKey, string>>
   >(initial.startDateBySchedule);
 
   const scheduleKey = getScheduleKey(mode, semester, partial, examPeriod);
+  const activeGroupKey = getSelectionGroupKey(scheduleKey);
   const currentSchedule = SCHEDULES[scheduleKey];
   const currentStartDate = startDateBySchedule[scheduleKey] ?? '';
+
+  const selectedSetsByGroup = useMemo<Record<SelectionGroupKey, Set<string>>>(
+    () => ({
+      'parciales-s1': new Set(selectedByGroup['parciales-s1']),
+      'parciales-s2': new Set(selectedByGroup['parciales-s2']),
+      'examenes-febrero': new Set(selectedByGroup['examenes-febrero']),
+      'examenes-julio': new Set(selectedByGroup['examenes-julio']),
+      'examenes-diciembre': new Set(selectedByGroup['examenes-diciembre']),
+    }),
+    [selectedByGroup]
+  );
+
+  const activeSelectedCourseIds = selectedSetsByGroup[activeGroupKey];
+
+  const isItemSelected = useCallback(
+    (item: SyncedCalendarItem) =>
+      selectedSetsByGroup[getSelectionGroupKey(item.scheduleKey)].has(item.id),
+    [selectedSetsByGroup]
+  );
 
   const [viewPreference, setViewPreference] = useState<'calendario' | 'perpetuo'>(() =>
     currentStartDate ? 'calendario' : 'perpetuo'
@@ -134,14 +205,14 @@ export default function App() {
         semester,
         partial,
         examPeriod,
-        selectedCourseIds: Array.from(selectedCourseIds),
+        selectedByGroup,
         startDateBySchedule,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [mode, semester, partial, examPeriod, selectedCourseIds, startDateBySchedule]);
+  }, [mode, semester, partial, examPeriod, selectedByGroup, startDateBySchedule]);
 
   const validStartDate = isPlausibleStartDate(currentStartDate) ? currentStartDate : null;
 
@@ -150,6 +221,13 @@ export default function App() {
     () => computeScheduleDates(currentSchedule.items, validStartDate),
     [currentSchedule.items, validStartDate]
   );
+
+  // Merge all periods that have a start date loaded so they appear synchronized on the monthly calendar
+  const mergedCalendar = useMemo(
+    () => computeMergedCalendars(SCHEDULES, startDateBySchedule, scheduleKey),
+    [startDateBySchedule, scheduleKey]
+  );
+  const isMultiPeriod = mergedCalendar.activePeriods.length > 1;
 
   // Dynamic holidays map for the currently displayed calendar year (for DayPopover accuracy)
   const viewedYearHolidaysMap = useMemo(
@@ -162,16 +240,24 @@ export default function App() {
     [calendarMonthState.year]
   );
 
-  // Detect overlaps among selected courses
-  const conflicts = useMemo(
-    () => findSelectedOverlaps(computed.days, selectedCourseIds),
-    [computed.days, selectedCourseIds]
+  // Detect overlaps among selected courses (for current period & across synced periods)
+  const sidebarConflicts = useMemo(
+    () => findSelectedOverlaps(computed.days, activeSelectedCourseIds),
+    [computed.days, activeSelectedCourseIds]
+  );
+
+  const mergedConflicts = useMemo(
+    () => findMergedOverlaps(mergedCalendar.dateToItems, isItemSelected),
+    [mergedCalendar.dateToItems, isItemSelected]
   );
 
   const hasStartDate = Boolean(validStartDate && computed.firstExamIso);
   const effectiveView: 'calendario' | 'perpetuo' = hasStartDate
     ? viewPreference
     : 'perpetuo';
+
+  const bannerConflicts =
+    effectiveView === 'calendario' && isMultiPeriod ? mergedConflicts : sidebarConflicts;
 
   // Keep calendar month aligned whenever switching scheduleKey with a saved date
   useEffect(() => {
@@ -284,21 +370,45 @@ export default function App() {
     }
   };
 
-  const handleToggleCourse = (courseId: string) => {
-    setSelectedCourseIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(courseId)) {
-        next.delete(courseId);
-      } else {
-        next.add(courseId);
-      }
-      return next;
+  const handleToggleCourse = (courseId: string, targetScheduleKey: ScheduleKey = scheduleKey) => {
+    const groupKey = getSelectionGroupKey(targetScheduleKey);
+    setSelectedByGroup((prev) => {
+      const currentList = prev[groupKey];
+      const nextList = currentList.includes(courseId)
+        ? currentList.filter((id) => id !== courseId)
+        : [...currentList, courseId];
+      return {
+        ...prev,
+        [groupKey]: nextList,
+      };
     });
   };
 
   const handleClearSelected = () => {
-    setSelectedCourseIds(new Set());
+    setSelectedByGroup((prev) => ({
+      ...prev,
+      [activeGroupKey]: [],
+    }));
     if (onlyMine) setOnlyMine(false);
+  };
+
+  const handleSelectSyncedPeriod = (targetKey: ScheduleKey, firstExamIso: string) => {
+    setPopoverState(null);
+    if (targetKey.startsWith('parciales-')) {
+      setMode('parciales');
+      setSemester(targetKey.includes('-s2-') ? 2 : 1);
+      setPartial(targetKey.endsWith('-p2') ? 2 : 1);
+    } else {
+      setMode('examenes');
+      if (targetKey === 'examenes-julio') setExamPeriod('julio');
+      else if (targetKey === 'examenes-diciembre') setExamPeriod('diciembre');
+      else setExamPeriod('febrero');
+    }
+    const d = parseIsoDate(firstExamIso);
+    if (d) {
+      setCalendarMonthState({ year: d.getFullYear(), monthIndex: d.getMonth() });
+    }
+    setViewPreference('calendario');
   };
 
   const handlePrevMonth = () => {
@@ -338,10 +448,21 @@ export default function App() {
 
   const handleExportIcs = () => {
     if (!hasStartDate) return;
+    if (effectiveView === 'calendario' && isMultiPeriod) {
+      const content = generateMergedIcsContent(
+        'Rindo - Calendario sincronizado',
+        mergedCalendar.dateToItems,
+        isItemSelected
+      );
+      downloadIcsFile('rindo-calendario-sincronizado.ics', content);
+      showToast('Calendario sincronizado exportado en formato .ics');
+      return;
+    }
+
     const content = generateIcsContent(
       currentSchedule.title,
       computed.days,
-      selectedCourseIds
+      activeSelectedCourseIds
     );
     const safeSlug = scheduleKey.replace(/[^a-z0-9-]/gi, '-');
     downloadIcsFile(`rindo-${safeSlug}.ics`, content);
@@ -349,11 +470,11 @@ export default function App() {
   };
 
   const popoverItems = popoverState
-    ? computed.dateToItems.get(popoverState.isoDate) ?? []
+    ? mergedCalendar.dateToItems.get(popoverState.isoDate) ?? []
     : [];
-  const popoverPerpetualDay = popoverState
-    ? computed.dateToPerpetualDay.get(popoverState.isoDate)
-    : undefined;
+  const popoverDayBadges = popoverState
+    ? mergedCalendar.dateToDayBadges.get(popoverState.isoDate) ?? []
+    : [];
   const popoverHolidayName = popoverState
     ? viewedYearHolidaysMap.get(popoverState.isoDate) ??
       computed.allHolidaysMap.get(popoverState.isoDate)
@@ -514,9 +635,9 @@ export default function App() {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           <div className="min-w-0 flex-1 space-y-4">
             <AnimatePresence initial={false}>
-              {conflicts.length > 0 && (
+              {bannerConflicts.length > 0 && (
                 <OverlapBanner
-                  conflicts={conflicts}
+                  conflicts={bannerConflicts}
                   canJumpToDate={hasStartDate}
                   onJumpToDate={handleJumpToDate}
                 />
@@ -536,13 +657,16 @@ export default function App() {
                     year={calendarMonthState.year}
                     monthIndex={calendarMonthState.monthIndex}
                     computed={computed}
-                    selectedCourseIds={selectedCourseIds}
+                    merged={mergedCalendar}
+                    activeScheduleKey={scheduleKey}
+                    isItemSelected={isItemSelected}
                     onlyMine={onlyMine}
                     activePopoverDate={popoverState?.isoDate ?? null}
                     highlightedDate={highlightedDate}
                     onPrevMonth={handlePrevMonth}
                     onNextMonth={handleNextMonth}
                     onJumpToStartMonth={handleJumpToStartMonth}
+                    onSelectSyncedPeriod={handleSelectSyncedPeriod}
                     onSelectDay={(isoDate, anchorRect) =>
                       setPopoverState((prev) =>
                         prev?.isoDate === isoDate ? null : { isoDate, anchorRect }
@@ -561,7 +685,7 @@ export default function App() {
                 >
                   <PerpetualListView
                     days={computed.days}
-                    selectedCourseIds={selectedCourseIds}
+                    selectedCourseIds={activeSelectedCourseIds}
                     onlyMine={onlyMine}
                     hasStartDate={hasStartDate}
                     startDate={currentStartDate}
@@ -577,8 +701,8 @@ export default function App() {
 
           <MyCoursesSidebar
             days={computed.days}
-            selectedCourseIds={selectedCourseIds}
-            conflicts={conflicts}
+            selectedCourseIds={activeSelectedCourseIds}
+            conflicts={sidebarConflicts}
             onlyMine={onlyMine}
             hasStartDate={hasStartDate}
             onOnlyMineChange={setOnlyMine}
@@ -607,10 +731,11 @@ export default function App() {
           <DayPopover
             isoDate={popoverState.isoDate}
             anchorRect={popoverState.anchorRect}
-            perpetualDay={popoverPerpetualDay}
+            dayBadges={popoverDayBadges}
+            isMultiPeriod={isMultiPeriod}
             holidayName={popoverHolidayName}
             items={popoverItems}
-            selectedCourseIds={selectedCourseIds}
+            isItemSelected={isItemSelected}
             onToggleCourse={handleToggleCourse}
             onClose={handleClosePopover}
           />

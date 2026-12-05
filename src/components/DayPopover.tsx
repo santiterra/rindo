@@ -4,28 +4,35 @@ import { motion } from 'motion/react';
 import {
   COURSE_PALETTES,
   matchesCourseQuery,
-  type PerpetualCourseItem,
+  type ScheduleKey,
 } from '../data/calendarioPerpetuo';
-import { formatLongDateEs, parseIsoDate } from '../utils/uruguayCalendar';
+import {
+  formatLongDateEs,
+  parseIsoDate,
+  type SyncedCalendarItem,
+  type SyncedDayBadge,
+} from '../utils/uruguayCalendar';
 
 interface DayPopoverProps {
   isoDate: string;
   anchorRect: DOMRect;
-  perpetualDay: number | undefined;
+  dayBadges: SyncedDayBadge[];
+  isMultiPeriod: boolean;
   holidayName: string | undefined;
-  items: PerpetualCourseItem[];
-  selectedCourseIds: Set<string>;
-  onToggleCourse: (courseId: string) => void;
+  items: SyncedCalendarItem[];
+  isItemSelected: (item: SyncedCalendarItem) => boolean;
+  onToggleCourse: (courseId: string, scheduleKey: ScheduleKey) => void;
   onClose: () => void;
 }
 
 export function DayPopover({
   isoDate,
   anchorRect,
-  perpetualDay,
+  dayBadges,
+  isMultiPeriod,
   holidayName,
   items,
-  selectedCourseIds,
+  isItemSelected,
   onToggleCourse,
   onClose,
 }: DayPopoverProps) {
@@ -111,7 +118,7 @@ export function DayPopover({
 
   const parsed = parseIsoDate(isoDate);
   const isSunday = parsed?.getDay() === 0;
-  const selectedOnDay = items.filter((item) => selectedCourseIds.has(item.id));
+  const selectedOnDay = items.filter(isItemSelected);
   const hasOverlap = selectedOnDay.length >= 2;
   const showInlineFilter = items.length >= 6;
   const hasAnyTimeOrRoom = items.some(
@@ -121,12 +128,22 @@ export function DayPopover({
   // Sort selected courses to the top and apply optional inline filter
   const displayedItems = useMemo(() => {
     const sorted = [...items].sort(
-      (a, b) => Number(selectedCourseIds.has(b.id)) - Number(selectedCourseIds.has(a.id))
+      (a, b) => Number(isItemSelected(b)) - Number(isItemSelected(a))
     );
     const trimmed = filterQuery.trim();
     if (!trimmed) return sorted;
     return sorted.filter((course) => matchesCourseQuery(course, trimmed));
-  }, [items, selectedCourseIds, filterQuery]);
+  }, [items, isItemSelected, filterQuery]);
+
+  const daySummaryText = useMemo(() => {
+    if (dayBadges.length === 0) return null;
+    if (dayBadges.length === 1 && !isMultiPeriod) {
+      return `Día ${dayBadges[0].perpetualDay} del calendario perpetuo · ${items.length} ${
+        items.length === 1 ? 'materia' : 'materias'
+      }`;
+    }
+    return dayBadges.map((b) => `${b.shortLabel} (Día ${b.perpetualDay})`).join(' · ');
+  }, [dayBadges, isMultiPeriod, items.length]);
 
   return (
     <div
@@ -178,11 +195,8 @@ export function DayPopover({
                 </span>
               ) : isSunday ? (
                 <span>Domingo · Sin evaluaciones</span>
-              ) : perpetualDay ? (
-                <span className="tabular-nums">
-                  Día {perpetualDay} del calendario perpetuo · {items.length}{' '}
-                  {items.length === 1 ? 'materia' : 'materias'}
-                </span>
+              ) : daySummaryText ? (
+                <span className="tabular-nums">{daySummaryText}</span>
               ) : (
                 <span>Sin evaluaciones programadas</span>
               )}
@@ -243,7 +257,7 @@ export function DayPopover({
                 ? 'Esta jornada corresponde a un feriado de Uruguay y se saltea automáticamente en el cálculo del calendario perpetuo.'
                 : isSunday
                 ? 'Los domingos se saltean automáticamente al proyectar las fechas del calendario perpetuo.'
-                : 'No hay parciales ni exámenes asignados a esta fecha en el período actual.'}
+                : 'No hay parciales ni exámenes asignados a esta fecha en los períodos cargados.'}
             </div>
           ) : displayedItems.length === 0 ? (
             <div className="rounded-[14px] bg-[#F5F5F7] px-3.5 py-4 text-center text-[12.5px] text-[#6E6E73]">
@@ -252,7 +266,7 @@ export function DayPopover({
           ) : (
             displayedItems.map((course) => {
               const palette = COURSE_PALETTES[course.colorIndex % COURSE_PALETTES.length];
-              const isSelected = selectedCourseIds.has(course.id);
+              const isSelected = isItemSelected(course);
               const timeLabel =
                 course.startTime && course.endTime
                   ? `${course.startTime} – ${course.endTime}`
@@ -260,7 +274,7 @@ export function DayPopover({
 
               return (
                 <div
-                  key={course.id}
+                  key={`${course.scheduleKey}-${course.id}`}
                   style={{
                     backgroundColor: palette.bg,
                     boxShadow: isSelected ? `inset 0 0 0 1.5px ${palette.accent}` : undefined,
@@ -282,6 +296,14 @@ export function DayPopover({
                       >
                         {course.name}
                       </p>
+                      {isMultiPeriod && (
+                        <p
+                          style={{ color: palette.subtext }}
+                          className="mt-0.5 text-[11px] font-medium opacity-85"
+                        >
+                          {course.scheduleShortLabel} · Día {course.perpetualDay}
+                        </p>
+                      )}
                       {(timeLabel || course.room) && (
                         <div
                           style={{ color: palette.subtext }}
@@ -305,7 +327,7 @@ export function DayPopover({
 
                     <button
                       type="button"
-                      onClick={() => onToggleCourse(course.id)}
+                      onClick={() => onToggleCourse(course.id, course.scheduleKey)}
                       aria-pressed={isSelected}
                       className={`cursor-pointer inline-flex shrink-0 items-center gap-1 rounded-[9px] px-2.5 py-1.5 text-[12px] font-medium transition-all duration-150 whitespace-nowrap ${
                         isSelected
