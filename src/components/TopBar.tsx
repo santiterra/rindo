@@ -15,30 +15,31 @@ export function TopBar({
   onStartDateChange,
 }: TopBarProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/80 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:grid lg:h-16 lg:grid-cols-[1fr_auto_1fr] lg:py-0">
+    <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:grid lg:h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:py-0">
         {/* Zone 1: Clean Brand Wordmark */}
         <div className="flex items-center gap-2.5 shrink-0 justify-self-start">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#0071E3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.28)]">
-            <Calendar className="h-4 w-4" strokeWidth={2.2} />
+          <div className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#0071E3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.28)]">
+            <Calendar className="h-4.5 w-4.5" strokeWidth={2.2} />
           </div>
-          <span className="font-[var(--font-display)] text-[17px] font-semibold tracking-[-0.02em] text-[#1D1D1F] whitespace-nowrap">
+          <span className="font-[var(--font-display)] text-[18px] font-semibold tracking-[-0.025em] text-[#1D1D1F] whitespace-nowrap">
             Rindo
           </span>
         </div>
 
-        {/* Zone 2: Primary Mode Segmented Control */}
+        {/* Zone 2: Prominent Primary Mode Segmented Control */}
         <nav
           aria-label="Tipo de evaluación"
-          className="inline-flex items-center rounded-[11px] bg-black/[0.05] p-1 shrink-0 justify-self-center"
+          className="inline-flex items-center gap-1 rounded-[14px] bg-black/[0.06] p-1.5 ring-1 ring-black/[0.04] shrink-0 justify-self-center"
         >
           <button
             type="button"
             onClick={() => onModeChange('parciales')}
-            className={`cursor-pointer rounded-[8px] px-4 py-1.5 text-[13px] font-medium transition-all duration-150 whitespace-nowrap ${
+            aria-pressed={mode === 'parciales'}
+            className={`cursor-pointer rounded-[10px] px-6 py-2 text-[14.5px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
               mode === 'parciales'
-                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
-                : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                ? 'bg-[#0071E3] text-white shadow-[0_2px_10px_rgba(0,113,227,0.34)]'
+                : 'text-[#515154] hover:bg-white/60 hover:text-[#1D1D1F]'
             }`}
           >
             Parciales
@@ -46,10 +47,11 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onModeChange('examenes')}
-            className={`cursor-pointer rounded-[8px] px-4 py-1.5 text-[13px] font-medium transition-all duration-150 whitespace-nowrap ${
+            aria-pressed={mode === 'examenes'}
+            className={`cursor-pointer rounded-[10px] px-6 py-2 text-[14.5px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
               mode === 'examenes'
-                ? 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
-                : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                ? 'bg-[#0071E3] text-white shadow-[0_2px_10px_rgba(0,113,227,0.34)]'
+                : 'text-[#515154] hover:bg-white/60 hover:text-[#1D1D1F]'
             }`}
           >
             Exámenes

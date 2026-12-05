@@ -202,7 +202,7 @@ export function MyCoursesSidebar({
 
                   return (
                     <button
-                      key={course.id}
+                      key={`${course.id}-${perpetualDay}`}
                       type="button"
                       onClick={() => onToggleCourse(course.id)}
                       style={{
@@ -267,7 +267,7 @@ export function MyCoursesSidebar({
 
               return (
                 <div
-                  key={course.id}
+                  key={`${course.id}-${perpetualDay}`}
                   style={{ backgroundColor: palette.bg }}
                   className="group relative flex items-start justify-between gap-2 overflow-hidden rounded-[13px] py-2.5 pl-3.5 pr-2.5 transition-all duration-150"
                 >

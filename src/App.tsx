@@ -52,9 +52,11 @@ function loadInitialState(): PersistedState {
         semester: parsed.semester === 2 ? 2 : 1,
         partial: parsed.partial === 2 ? 2 : 1,
         examPeriod:
-          parsed.examPeriod === 'agosto' || parsed.examPeriod === 'diciembre'
-            ? parsed.examPeriod
-            : 'febrero',
+          parsed.examPeriod === 'julio' || (parsed.examPeriod as string) === 'agosto'
+            ? 'julio'
+            : parsed.examPeriod === 'diciembre'
+              ? 'diciembre'
+              : 'febrero',
         selectedCourseIds: Array.isArray(parsed.selectedCourseIds)
           ? parsed.selectedCourseIds.filter((id): id is string => typeof id === 'string')
           : [...DEFAULT_SELECTED_COURSE_IDS],
@@ -367,140 +369,145 @@ export default function App() {
       />
 
       <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:py-7">
-        {/* Contextual Subbar: Period selectors + View switch */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        {/* Centered Primary Period Selectors */}
+        <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
+          {mode === 'parciales' ? (
+            <>
+              <div
+                role="group"
+                aria-label="Semestre"
+                className="inline-flex items-center gap-1 rounded-[14px] border border-black/[0.07] bg-white p-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSemester(1)}
+                  aria-pressed={semester === 1}
+                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
+                    semester === 1
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
+                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  1er Semestre
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSemester(2)}
+                  aria-pressed={semester === 2}
+                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
+                    semester === 2
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
+                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  2do Semestre
+                </button>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Instancia de parcial"
+                className="inline-flex items-center gap-1 rounded-[14px] border border-black/[0.07] bg-white p-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPartial(1)}
+                  aria-pressed={partial === 1}
+                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
+                    partial === 1
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
+                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  1er Parcial
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPartial(2)}
+                  aria-pressed={partial === 2}
+                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
+                    partial === 2
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
+                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  2do Parcial
+                </button>
+              </div>
+            </>
+          ) : (
+            <div
+              role="group"
+              aria-label="Período de exámenes"
+              className="inline-flex items-center gap-1 rounded-[14px] border border-black/[0.07] bg-white p-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+            >
+              {(
+                [
+                  ['febrero', 'Febrero'],
+                  ['julio', 'Julio'],
+                  ['diciembre', 'Diciembre'],
+                ] as Array<[ExamPeriod, string]>
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setExamPeriod(key)}
+                  aria-pressed={examPeriod === key}
+                  className={`cursor-pointer rounded-[10px] px-5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
+                    examPeriod === key
+                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
+                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Section Heading + View Switch */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] sm:text-[24px]">
             {currentSchedule.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Period-specific controls */}
-            {mode === 'parciales' ? (
-              <>
-                <div
-                  role="group"
-                  aria-label="Semestre"
-                  className="inline-flex items-center rounded-[10px] bg-black/[0.05] p-1"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSemester(1)}
-                    className={`cursor-pointer rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                      semester === 1
-                        ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    1er Semestre
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSemester(2)}
-                    className={`cursor-pointer rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                      semester === 2
-                        ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    2do Semestre
-                  </button>
-                </div>
-
-                <div
-                  role="group"
-                  aria-label="Instancia de parcial"
-                  className="inline-flex items-center rounded-[10px] bg-black/[0.05] p-1"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setPartial(1)}
-                    className={`cursor-pointer rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                      partial === 1
-                        ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    1er Parcial
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPartial(2)}
-                    className={`cursor-pointer rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                      partial === 2
-                        ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    2do Parcial
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div
-                role="group"
-                aria-label="Período de exámenes"
-                className="inline-flex items-center rounded-[10px] bg-black/[0.05] p-1"
+          {/* Two-state view switcher available whenever a start date is loaded */}
+          {hasStartDate && (
+            <div
+              role="group"
+              aria-label="Modo de visualización"
+              className="inline-flex items-center rounded-[10px] bg-black/[0.05] p-1"
+            >
+              <button
+                type="button"
+                onClick={() => setViewPreference('calendario')}
+                className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
+                  effectiveView === 'calendario'
+                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                }`}
               >
-                {(
-                  [
-                    ['febrero', 'Febrero'],
-                    ['agosto', 'Agosto'],
-                    ['diciembre', 'Diciembre'],
-                  ] as Array<[ExamPeriod, string]>
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setExamPeriod(key)}
-                    className={`cursor-pointer rounded-[7.5px] px-3.5 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                      examPeriod === key
-                        ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Two-state view switcher available whenever a start date is loaded */}
-            {hasStartDate && (
-              <div
-                role="group"
-                aria-label="Modo de visualización"
-                className="inline-flex items-center rounded-[10px] bg-black/[0.05] p-1"
+                <Calendar className="h-3.5 w-3.5" />
+                Calendario
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPopoverState(null);
+                  setViewPreference('perpetuo');
+                }}
+                className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
+                  effectiveView === 'perpetuo'
+                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setViewPreference('calendario')}
-                  className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                    effectiveView === 'calendario'
-                      ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                      : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  <Calendar className="h-3.5 w-3.5" />
-                  Calendario
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPopoverState(null);
-                    setViewPreference('perpetuo');
-                  }}
-                  className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                    effectiveView === 'perpetuo'
-                      ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                      : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  <List className="h-3.5 w-3.5" />
-                  Perpetuo
-                </button>
-              </div>
-            )}
-          </div>
+                <List className="h-3.5 w-3.5" />
+                Perpetuo
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Main Workspace Split: Focal Calendar / Perpetual List + Fixed Sidebar */}
@@ -589,7 +596,7 @@ export default function App() {
             Rindo · Facultad de Ingeniería (FING · UdelaR)
           </span>
           <span>
-            Parciales basados en Res. 808/25 · Exámenes editables según Bedelía
+            Parciales (Res. 808/25) · Exámenes (Perpetuo Bedelía)
           </span>
         </div>
       </footer>
