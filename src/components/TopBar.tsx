@@ -1,22 +1,15 @@
-import { Calendar, X } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import type { EvaluationMode } from '../data/calendarioPerpetuo';
 
 interface TopBarProps {
   mode: EvaluationMode;
   onModeChange: (mode: EvaluationMode) => void;
-  startDate: string;
-  onStartDateChange: (value: string) => void;
 }
 
-export function TopBar({
-  mode,
-  onModeChange,
-  startDate,
-  onStartDateChange,
-}: TopBarProps) {
+export function TopBar({ mode, onModeChange }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:grid lg:h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:py-0">
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:grid lg:h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-0">
         {/* Zone 1: Clean Brand Wordmark */}
         <div className="flex items-center gap-2.5 shrink-0 justify-self-start">
           <div className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#0071E3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.28)]">
@@ -58,38 +51,8 @@ export function TopBar({
           </button>
         </nav>
 
-        {/* Zone 3: Active Start Date Control (shown once a start date is selected) */}
-        <div className="flex items-center justify-end gap-2 shrink-0 justify-self-end">
-          {startDate && (
-            <>
-              <label
-                htmlFor="start-date-input"
-                className="hidden text-[13px] font-medium text-[#6E6E73] md:inline whitespace-nowrap"
-              >
-                Inicio del período
-              </label>
-              <div className="flex items-center gap-1.5">
-                <input
-                  id="start-date-input"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => onStartDateChange(e.target.value)}
-                  aria-label="Fecha de inicio del período"
-                  className="tabular-nums h-9 rounded-[10px] border border-black/[0.09] bg-white px-3 text-[13px] font-medium text-[#1D1D1F] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-150 hover:border-black/[0.16] focus:border-[#0071E3] focus:outline-none focus:ring-3 focus:ring-[#0071E3]/15"
-                />
-                <button
-                  type="button"
-                  onClick={() => onStartDateChange('')}
-                  title="Quitar fecha y volver al calendario perpetuo"
-                  aria-label="Quitar fecha de inicio"
-                  className="cursor-pointer flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white text-[#6E6E73] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors hover:border-black/[0.16] hover:bg-black/[0.03] hover:text-[#1D1D1F]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+        {/* Zone 3: Spacer to keep mode switcher centered */}
+        <div className="hidden lg:block" aria-hidden="true" />
       </div>
     </header>
   );

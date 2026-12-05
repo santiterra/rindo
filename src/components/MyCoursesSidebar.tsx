@@ -94,7 +94,7 @@ export function MyCoursesSidebar({
   return (
     <aside
       aria-label="Panel de Mis materias"
-      className="flex flex-col overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-108px)] lg:w-[320px] lg:shrink-0"
+      className="flex flex-col overflow-hidden rounded-[22px] border border-black/[0.06] bg-white shadow-[0_2px_18px_rgba(0,0,0,0.03)] lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-108px)]"
     >
       {/* Header */}
       <div className="border-b border-black/[0.05] px-5 pb-4 pt-5">

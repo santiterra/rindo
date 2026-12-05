@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calendar, CheckCircle2, List } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DayPopover } from './components/DayPopover';
 import { MonthlyCalendarView } from './components/MonthlyCalendarView';
 import { MyCoursesSidebar } from './components/MyCoursesSidebar';
 import { OverlapBanner } from './components/OverlapBanner';
+import { PeriodControlsSidebar } from './components/PeriodControlsSidebar';
 import { PerpetualListView } from './components/PerpetualListView';
 import { TopBar } from './components/TopBar';
 import {
@@ -463,158 +464,37 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#1D1D1F]">
-      <TopBar
-        mode={mode}
-        onModeChange={setMode}
-        startDate={currentStartDate}
-        onStartDateChange={handleStartDateChange}
-      />
+      <TopBar mode={mode} onModeChange={setMode} />
 
-      <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:py-7">
-        {/* Centered Primary Period Selectors */}
-        <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
-          {mode === 'parciales' ? (
-            <>
-              <div
-                role="group"
-                aria-label="Semestre"
-                className="inline-flex items-center gap-1 rounded-[14px] border border-black/[0.07] bg-white p-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => setSemester(1)}
-                  aria-pressed={semester === 1}
-                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
-                    semester === 1
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  1er Semestre
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSemester(2)}
-                  aria-pressed={semester === 2}
-                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
-                    semester === 2
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  2do Semestre
-                </button>
-              </div>
+      <main className="mx-auto w-full max-w-[1800px] flex-1 px-4 py-6 sm:px-6 lg:px-7 lg:py-7">
+        {/* Section Heading above the 3-column grid so all 3 columns align at the top */}
+        <h1 className="mb-5 font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] sm:text-[24px]">
+          {currentSchedule.title}
+        </h1>
 
-              <div
-                role="group"
-                aria-label="Instancia de parcial"
-                className="inline-flex items-center gap-1 rounded-[14px] border border-black/[0.07] bg-white p-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => setPartial(1)}
-                  aria-pressed={partial === 1}
-                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
-                    partial === 1
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  1er Parcial
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPartial(2)}
-                  aria-pressed={partial === 2}
-                  className={`cursor-pointer rounded-[10px] px-4.5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
-                    partial === 2
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  2do Parcial
-                </button>
-              </div>
-            </>
-          ) : (
-            <div
-              role="group"
-              aria-label="Período de exámenes"
-              className="inline-flex items-center gap-1 rounded-[14px] border border-black/[0.07] bg-white p-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
-            >
-              {(
-                [
-                  ['febrero', 'Febrero'],
-                  ['julio', 'Julio'],
-                  ['diciembre', 'Diciembre'],
-                ] as Array<[ExamPeriod, string]>
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setExamPeriod(key)}
-                  aria-pressed={examPeriod === key}
-                  className={`cursor-pointer rounded-[10px] px-5 py-2 text-[14px] font-semibold tracking-[-0.01em] transition-all duration-150 whitespace-nowrap ${
-                    examPeriod === key
-                      ? 'bg-[#1D1D1F] text-white shadow-[0_2px_6px_rgba(0,0,0,0.16)]'
-                      : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* 3-Column Workspace: Left Period/Date Controls | Center Calendar | Right My Courses */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)_272px] xl:grid-cols-[240px_minmax(0,1fr)_292px]">
+          <PeriodControlsSidebar
+            mode={mode}
+            semester={semester}
+            partial={partial}
+            examPeriod={examPeriod}
+            startDate={currentStartDate}
+            hasStartDate={hasStartDate}
+            firstExamIso={computed.firstExamIso}
+            lastExamIso={computed.lastExamIso}
+            effectiveView={effectiveView}
+            onSemesterChange={setSemester}
+            onPartialChange={setPartial}
+            onExamPeriodChange={setExamPeriod}
+            onStartDateChange={handleStartDateChange}
+            onViewChange={(view) => {
+              if (view === 'perpetuo') setPopoverState(null);
+              setViewPreference(view);
+            }}
+          />
 
-        {/* Section Heading + View Switch */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-[var(--font-display)] text-[22px] font-semibold tracking-[-0.025em] text-[#1D1D1F] sm:text-[24px]">
-            {currentSchedule.title}
-          </h1>
-
-          {/* Two-state view switcher available whenever a start date is loaded */}
-          {hasStartDate && (
-            <div
-              role="group"
-              aria-label="Modo de visualización"
-              className="inline-flex items-center rounded-[10px] bg-black/[0.05] p-1"
-            >
-              <button
-                type="button"
-                onClick={() => setViewPreference('calendario')}
-                className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                  effectiveView === 'calendario'
-                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                }`}
-              >
-                <Calendar className="h-3.5 w-3.5" />
-                Calendario
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPopoverState(null);
-                  setViewPreference('perpetuo');
-                }}
-                className={`cursor-pointer inline-flex items-center gap-1.5 rounded-[7.5px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap ${
-                  effectiveView === 'perpetuo'
-                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                }`}
-              >
-                <List className="h-3.5 w-3.5" />
-                Perpetuo
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Main Workspace Split: Focal Calendar / Perpetual List + Fixed Sidebar */}
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-          <div className="min-w-0 flex-1 space-y-4">
+          <div className="min-w-0 space-y-4">
             <AnimatePresence initial={false}>
               {bannerConflicts.length > 0 && (
                 <OverlapBanner
@@ -666,12 +546,8 @@ export default function App() {
                     days={computed.days}
                     selectedCourseIds={activeSelectedCourseIds}
                     onlyMine={onlyMine}
-                    hasStartDate={hasStartDate}
-                    startDate={currentStartDate}
-                    onStartDateChange={handleStartDateChange}
                     onToggleCourse={handleToggleCourse}
                     onShowAllCourses={() => setOnlyMine(false)}
-                    onOpenCalendar={() => setViewPreference('calendario')}
                   />
                 </motion.div>
               )}
@@ -694,7 +570,7 @@ export default function App() {
 
       {/* Clean production footer */}
       <footer className="mt-auto border-t border-black/[0.05] bg-white/50">
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12px] text-[#86868B] sm:px-6">
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12px] text-[#86868B] sm:px-6 lg:px-7">
           <span>
             Rindo · Facultad de Ingeniería (FING · UdelaR)
           </span>
